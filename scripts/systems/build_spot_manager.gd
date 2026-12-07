@@ -4,11 +4,19 @@ extends Node2D
 const OBSTACLE_TEXTURES: Dictionary = {
 	"bush": preload("res://assets/textures/map/obstacle_bush.png"),
 	"crate": preload("res://assets/textures/map/obstacle_crate.png"),
-	"log": preload("res://assets/textures/map/obstacle_crate.png"),
 	"tree": preload("res://assets/textures/map/obstacle_tree.png"),
 	"rock": preload("res://assets/textures/map/obstacle_rock.png"),
 	"crystal": preload("res://assets/textures/map/obstacle_crystal.png"),
 	"barrel": preload("res://assets/textures/map/obstacle_barrel.png"),
+	"pebbles": preload("res://assets/textures/map/obstacle_pebbles.png"),
+	"grass": preload("res://assets/textures/map/obstacle_grass.png"),
+	"flowers": preload("res://assets/textures/map/obstacle_flowers.png"),
+	"fern": preload("res://assets/textures/map/obstacle_fern.png"),
+	"sapling": preload("res://assets/textures/map/obstacle_sapling.png"),
+	"spruce": preload("res://assets/textures/map/obstacle_spruce.png"),
+	"mushrooms": preload("res://assets/textures/map/obstacle_mushrooms.png"),
+	"reeds": preload("res://assets/textures/map/obstacle_reeds.png"),
+	"dryshrub": preload("res://assets/textures/map/obstacle_dryshrub.png"),
 }
 
 const GRID_COLS := ConfigService.GRID_COLS
@@ -54,7 +62,7 @@ func load_level(level_id: int) -> void:
 		obstacles.append({
 			"position": raw["position"],
 			"radius": float(raw["radius"]),
-			"kind": str(raw.get("kind", "bush")),
+			"kind": str(raw["kind"]),
 			"hp": obs_hp,
 			"max_hp": obs_hp,
 			"reward": obs_reward,
@@ -155,8 +163,8 @@ func _draw() -> void:
 		var obstacle := obstacles[i]
 		var obs_pos: Vector2 = obstacle["position"]
 		var obs_rad: float = float(obstacle["radius"])
-		var kind := str(obstacle.get("kind", "bush"))
-		var tex: Texture2D = OBSTACLE_TEXTURES.get(kind, OBSTACLE_TEXTURES["bush"])
+		var kind := str(obstacle["kind"])
+		var tex: Texture2D = OBSTACLE_TEXTURES[kind]
 		var sz := obs_rad * 2.2
 		# Soft contact shadow beneath obstacle
 		draw_set_transform(obs_pos + Vector2(0.0, obs_rad * 0.55), 0.0, Vector2(1.0, 0.42))
@@ -170,14 +178,14 @@ func _draw() -> void:
 			var bw := obs_rad * 1.55
 			var bpos := obs_pos + Vector2(-bw * 0.5, -obs_rad - 8.0)
 			draw_rect(Rect2(bpos - Vector2(1.0, 1.0), Vector2(bw + 2.0, 6.0)), Color(0.18, 0.12, 0.09, 0.90))
-			draw_rect(Rect2(bpos, Vector2(bw * clampf(hp / maxf(1.0, max_hp), 0.0, 1.0), 4.0)), Color(0.98, 0.72, 0.24))
+			draw_rect(Rect2(bpos, Vector2(bw * clampf(hp / maxf(1.0, max_hp), 0.0, 1.0), 4.0)), Color("#dbad60"))
 
 		if i == target_obstacle_index:
-			draw_arc(obs_pos, obs_rad + 5.0, 0.0, TAU, 32, Color(1.0, 0.34, 0.28, 0.96), 2.5)
-			draw_line(obs_pos + Vector2(-obs_rad - 10.0, 0.0), obs_pos + Vector2(-obs_rad - 2.0, 0.0), Color(1.0, 0.84, 0.30), 2.2)
-			draw_line(obs_pos + Vector2(obs_rad + 2.0, 0.0), obs_pos + Vector2(obs_rad + 10.0, 0.0), Color(1.0, 0.84, 0.30), 2.2)
-			draw_line(obs_pos + Vector2(0.0, -obs_rad - 10.0), obs_pos + Vector2(0.0, -obs_rad - 2.0), Color(1.0, 0.84, 0.30), 2.2)
-			draw_line(obs_pos + Vector2(0.0, obs_rad + 2.0), obs_pos + Vector2(0.0, obs_rad + 10.0), Color(1.0, 0.84, 0.30), 2.2)
+			draw_arc(obs_pos, obs_rad + 5.0, 0.0, TAU, 32, Color("#aa5748"), 2.5)
+			draw_line(obs_pos + Vector2(-obs_rad - 10.0, 0.0), obs_pos + Vector2(-obs_rad - 2.0, 0.0), Color("#ffe8b5"), 2.2)
+			draw_line(obs_pos + Vector2(obs_rad + 2.0, 0.0), obs_pos + Vector2(obs_rad + 10.0, 0.0), Color("#ffe8b5"), 2.2)
+			draw_line(obs_pos + Vector2(0.0, -obs_rad - 10.0), obs_pos + Vector2(0.0, -obs_rad - 2.0), Color("#ffe8b5"), 2.2)
+			draw_line(obs_pos + Vector2(0.0, obs_rad + 2.0), obs_pos + Vector2(0.0, obs_rad + 10.0), Color("#ffe8b5"), 2.2)
 
 	if show_preview:
 		var border := Color("#49734a") if preview_valid else Color("#b75548")

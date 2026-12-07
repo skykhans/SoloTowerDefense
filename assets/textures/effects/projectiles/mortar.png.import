@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsvovwg534h74"
-path="res://.godot/imported/bullet-frost-placeholder.png-30591652424cf4f1425d4615c6b3174d.ctex"
+uid="uid://jjx35jcnm4w0"
+path="res://.godot/imported/mortar.png-ac243d19acfb87a3ac839f80da537d68.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/effects/bullet-frost-placeholder.png"
-dest_files=["res://.godot/imported/bullet-frost-placeholder.png-30591652424cf4f1425d4615c6b3174d.ctex"]
+source_file="res://assets/textures/effects/projectiles/mortar.png"
+dest_files=["res://.godot/imported/mortar.png-ac243d19acfb87a3ac839f80da537d68.ctex"]
 
 [params]
 

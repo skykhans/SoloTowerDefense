@@ -4,7 +4,6 @@ var _dragging: bool = false
 var _drag_offset: Vector2i = Vector2i.ZERO
 var _min_btn: Button
 var _max_btn: Button
-var _close_btn: Button
 
 func _ready() -> void:
 	layer = 100
@@ -20,22 +19,14 @@ func _ready() -> void:
 
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -124.0
-	panel.offset_top = 8.0
-	panel.offset_right = -10.0
-	panel.offset_bottom = 44.0
+	panel.offset_left = -120.0
+	panel.offset_top = 14.0
+	panel.offset_right = -18.0
+	panel.offset_bottom = 54.0
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#435c4a")
-	style.border_color = Color("#ccb470")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 3
-	style.content_margin_bottom = 3
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme = preload("res://assets/themes/tactical_theme.tres")
+	panel.theme_type_variation = &"InsetPanel"
 	panel.gui_input.connect(_on_drag_gui_input)
 	add_child(panel)
 
@@ -44,49 +35,26 @@ func _ready() -> void:
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	panel.add_child(hbox)
 
-	_min_btn = _make_win_btn("─", Color(0.98, 0.94, 0.85), Color(1.0, 0.98, 0.92), Color(0.32, 0.18, 0.10))
+	_min_btn = _make_win_btn("─")
 	_min_btn.pressed.connect(_on_minimize_pressed)
 	hbox.add_child(_min_btn)
 
-	_max_btn = _make_win_btn("□", Color(0.98, 0.94, 0.85), Color(1.0, 0.98, 0.92), Color(0.32, 0.18, 0.10))
+	_max_btn = _make_win_btn("□")
 	_max_btn.pressed.connect(_on_maximize_pressed)
 	hbox.add_child(_max_btn)
 
-	_close_btn = _make_win_btn("✕", Color("#b36150"), Color("#cb7560"), Color.WHITE)
-	_close_btn.pressed.connect(func(): get_tree().quit())
-	hbox.add_child(_close_btn)
+	var close_btn := _make_win_btn("✕")
+	close_btn.pressed.connect(func(): get_tree().quit())
+	hbox.add_child(close_btn)
 
 	_refresh_max_icon()
 
-func _make_win_btn(label_txt: String, bg_col: Color, hover_col: Color, font_col: Color) -> Button:
+func _make_win_btn(label_txt: String) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(30, 26)
+	btn.custom_minimum_size = Vector2(26, 24)
+	btn.theme_type_variation = &"WindowButton"
 	btn.text = label_txt
-	btn.add_theme_font_size_override("font_size", 13)
-	btn.add_theme_color_override("font_color", font_col)
-	btn.add_theme_color_override("font_hover_color", font_col)
-	btn.add_theme_color_override("font_pressed_color", font_col)
 	btn.focus_mode = Control.FOCUS_NONE
-
-	var st := StyleBoxFlat.new()
-	st.bg_color = bg_col
-	st.border_color = Color(0.55, 0.34, 0.18, 1.0)
-	st.set_border_width_all(1)
-	st.border_width_bottom = 2
-	st.set_corner_radius_all(8)
-	st.content_margin_left = 4
-	st.content_margin_right = 4
-	st.content_margin_top = 2
-	st.content_margin_bottom = 2
-	btn.add_theme_stylebox_override("normal", st)
-
-	var st_h := st.duplicate()
-	st_h.bg_color = hover_col
-	btn.add_theme_stylebox_override("hover", st_h)
-
-	var st_p := st.duplicate()
-	st_p.bg_color = bg_col.darkened(0.12)
-	btn.add_theme_stylebox_override("pressed", st_p)
 	return btn
 
 func _on_minimize_pressed() -> void:

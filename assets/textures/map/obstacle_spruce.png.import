@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bwg3fhan67iaq"
-path="res://.godot/imported/bullet-cannon-placeholder.png-4d7182a445c9b6d20aeb307957d2b308.ctex"
+uid="uid://cmn6cqr36g2jn"
+path="res://.godot/imported/obstacle_spruce.png-1289ee6db154d891b10efca4149c54a7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/effects/bullet-cannon-placeholder.png"
-dest_files=["res://.godot/imported/bullet-cannon-placeholder.png-4d7182a445c9b6d20aeb307957d2b308.ctex"]
+source_file="res://assets/textures/map/obstacle_spruce.png"
+dest_files=["res://.godot/imported/obstacle_spruce.png-1289ee6db154d891b10efca4149c54a7.ctex"]
 
 [params]
 

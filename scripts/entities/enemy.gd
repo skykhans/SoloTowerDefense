@@ -13,6 +13,14 @@ const TEXTURE_MAP: Dictionary = {
 	"boss": "res://assets/textures/enemies/enemy-boss-placeholder.png",
 }
 
+const GAIT := {
+	"normal": Vector3(0.30, 4.5, 0.55), "fast": Vector3(0.29, 2.9, 1.25),
+	"shield": Vector3(0.22, 1.6, 0.85), "split": Vector3(0.27, 2.7, 1.20),
+	"healer": Vector3(0.18, 1.5, 1.10), "heavy": Vector3(0.18, 1.2, 1.20),
+	"berserker": Vector3(0.27, 3.0, 1.3), "stealth": Vector3(0.24, 2.4, 1.30),
+	"boss": Vector3(0.15, 1.5, 1.30),
+}
+
 @onready var sprite: Sprite2D = $Sprite2D
 
 var enemy_type: String = "normal"
@@ -37,6 +45,8 @@ var radius: float = 14.0
 var is_dead: bool = false
 var _walk_phase: float = 0.0
 var _base_sprite_scale: Vector2 = Vector2.ONE
+var _gait: Vector3
+var _is_elite: bool
 
 func setup(params: Dictionary) -> void:
 	enemy_type = params.get("enemy_type", "normal")
@@ -61,7 +71,9 @@ func setup(params: Dictionary) -> void:
 	position = params.get("position", Vector2.ZERO)
 
 	var cfg: Dictionary = ConfigService.get_enemy_config(enemy_type)
-	radius = float(cfg.get("radius", 14.0))
+	_is_elite = bool(params.get("elite", false))
+	radius = float(cfg["radius"]) + (3.0 if _is_elite and enemy_type != "boss" else 0.0)
+	_gait = GAIT[enemy_type]
 
 	if is_inside_tree():
 		_apply_visuals()
@@ -69,26 +81,28 @@ func setup(params: Dictionary) -> void:
 		ready.connect(_apply_visuals, CONNECT_ONE_SHOT)
 
 func _apply_visuals() -> void:
-	var tex_path: String = TEXTURE_MAP.get(enemy_type, TEXTURE_MAP["normal"])
-	if ResourceLoader.exists(tex_path):
-		sprite.texture = load(tex_path)
-	var target_diameter := radius * 2.1
-	if sprite.texture != null:
-		var tex_size := sprite.texture.get_size()
-		if tex_size.x > 0.0:
-			var s := target_diameter / tex_size.x
-			_base_sprite_scale = Vector2(s, s)
-			sprite.scale = _base_sprite_scale
-	sprite.modulate.a = 0.82 if enemy_type == "stealth" else 1.0
+	sprite.texture = load(TEXTURE_MAP[enemy_type])
+	_base_sprite_scale = Vector2.ONE * radius * 2.5 / sprite.texture.get_width()
+	sprite.scale = _base_sprite_scale
+	sprite.set_instance_shader_parameter(&"stride_scale", _gait.z)
 	queue_redraw()
 
-func _process(delta: float) -> void:
-	if is_dead or sprite == null:
+func advance_along_path(next_pos: Vector2) -> void:
+	var movement := next_pos - position
+	position = next_pos
+	if movement.is_zero_approx():
 		return
-	_walk_phase += delta * (9.5 if slow_factor >= 1.0 else 5.0)
-	sprite.rotation = sin(_walk_phase) * 0.10
-	var squash := 1.0 + sin(_walk_phase * 2.0) * 0.07
-	sprite.scale = Vector2(_base_sprite_scale.x / squash, _base_sprite_scale.y * squash)
+	if absf(movement.x) > 0.15:
+		sprite.flip_h = movement.x < 0.0
+	_walk_phase = fposmod(_walk_phase + movement.length() * _gait.x, TAU)
+	var step_lift := absf(sin(_walk_phase))
+	if enemy_type == "normal":
+		step_lift = maxf(0.0, sin(_walk_phase))
+	sprite.position.y = -step_lift * _gait.y
+	sprite.rotation = sin(_walk_phase) * (0.09 if enemy_type == "normal" else 0.045)
+	var stretch := 1.0 + step_lift * (0.10 if enemy_type == "normal" else 0.045)
+	sprite.scale = Vector2(_base_sprite_scale.x / stretch, _base_sprite_scale.y * stretch)
+	sprite.set_instance_shader_parameter(&"stride", _walk_phase)
 
 func apply_damage(amount: float) -> void:
 	if is_dead or amount <= 0.0:
@@ -125,9 +139,9 @@ func tick_support(dt: float) -> void:
 	if can_heal():
 		heal_timer = maxf(0.0, heal_timer - dt)
 
-func get_current_speed() -> float:
+func get_current_speed(ignore_slow: bool = false) -> float:
 	var rage := 1.6 if (enemy_type == "berserker" and hp <= max_hp * 0.5) else 1.0
-	return base_speed * slow_factor * rage
+	return base_speed * rage * (1.0 if ignore_slow else slow_factor)
 
 func can_heal() -> bool:
 	return heal_amount > 0.0 and heal_radius > 0.0 and heal_interval > 0.0
@@ -156,9 +170,12 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 	var bar_w := maxf(28.0, radius * 2.0)
-	var bar_pos := Vector2(-bar_w * 0.5, -radius - 10.0)
+	var bar_pos := Vector2(-bar_w * 0.5, -radius * 1.2 - 10.0)
 	var hp_ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
-	_draw_meter(bar_pos, bar_w, hp_ratio, Color("#93be64"))
+	_draw_meter(bar_pos, bar_w, hp_ratio, Color("#d7a755") if _is_elite else Color("#93be64"))
+	if _is_elite:
+		var top := bar_pos + Vector2(bar_w * 0.5, -7.0)
+		draw_colored_polygon(PackedVector2Array([top + Vector2(-4, 0), top + Vector2(0, -4), top + Vector2(4, 0), top + Vector2(0, 4)]), Color("#e1ac59"))
 
 	if max_shield_hp > 0.0 and shield_hp > 0.0:
 		var shield_ratio := clampf(shield_hp / max_shield_hp, 0.0, 1.0)

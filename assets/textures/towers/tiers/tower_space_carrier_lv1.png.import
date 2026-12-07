@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0tsiovjvq3jp"
-path="res://.godot/imported/bullet-rapid-placeholder.png-97e6a4d030776f69f1971bf963901c9d.ctex"
+uid="uid://cawwj81nftsbe"
+path="res://.godot/imported/tower_space_carrier_lv1.png-3f1b7a4bb9596032ccb6d51d178e8c69.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/effects/bullet-rapid-placeholder.png"
-dest_files=["res://.godot/imported/bullet-rapid-placeholder.png-97e6a4d030776f69f1971bf963901c9d.ctex"]
+source_file="res://assets/textures/towers/tiers/tower_space_carrier_lv1.png"
+dest_files=["res://.godot/imported/tower_space_carrier_lv1.png-3f1b7a4bb9596032ccb6d51d178e8c69.ctex"]
 
 [params]
 

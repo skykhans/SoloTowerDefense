@@ -175,7 +175,7 @@ func _process(delta: float) -> void:
 			if path_manager != null:
 				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
 				if path_manager.waypoints.size() > 0:
-					_spawn_floating_text(path_manager.waypoints[-1], "+1 🛡", Color(0.45, 0.9, 1.0))
+					_spawn_floating_text(path_manager.waypoints[-1], "+1 护盾", Color(0.45, 0.9, 1.0))
 			state_changed.emit()
 
 	var combat_delta := sim_delta * (1.35 if overclock_remaining > 0.0 else 1.0)
@@ -193,9 +193,8 @@ func _process(delta: float) -> void:
 				start_wave()
 
 	if phase == "spawning":
-		var spawned_types := _wave_spawn_system.tick(sim_delta)
-		for enemy_type in spawned_types:
-			_spawn_enemy(enemy_type)
+		for entry in _wave_spawn_system.tick(sim_delta):
+			_spawn_enemy(entry["enemy_type"], null, 1, 1.0, bool(entry.get("elite", false)))
 			pending_enemies = maxi(0, pending_enemies - 1)
 		if pending_enemies == 0:
 			phase = "resolving"
@@ -258,7 +257,7 @@ func handle_map_hover(local_pos: Vector2) -> void:
 	var snap_pos := build_spot_manager.snap_to_grid(local_pos) if build_spot_manager.is_inside_grid(local_pos) else local_pos
 	var cfg := ConfigService.get_tower_config(selected_build_tower_type)
 	var valid := can_build_at(snap_pos) and gold >= int(cfg["cost"])
-	var tex_path: String = Tower.TEXTURE_MAP.get(selected_build_tower_type, "")
+	var tex_path: String = Tower.get_tier_texture_path(selected_build_tower_type, 1)
 	var tex: Texture2D = load(tex_path) if (not tex_path.is_empty() and ResourceLoader.exists(tex_path)) else null
 	build_spot_manager.set_preview(true, snap_pos, valid, float(cfg["range"]) * float(_equipped_module.get("range_mult", 1.0)) * float(_active_base.get("range_mult", 1.0)) * float(_active_guardian.get("range_mult", 1.0)), tex)
 
@@ -451,7 +450,7 @@ func _on_obstacle_hit(obs_pos: Vector2, amount: float) -> void:
 			gold += 100
 			SaveService.record_quest_stat("all_clears", 1)
 			SaveService.add_stamina(2, true)
-			_spawn_floating_text(res["position"] + Vector2(0.0, -24.0), "全清 +100g +2⚡!", Color(0.45, 0.98, 0.62, 1.0))
+			_spawn_floating_text(res["position"] + Vector2(0.0, -24.0), "清障全清 · 金币 +100 · 体力 +2", Color("#cfe1ad"))
 		state_changed.emit()
 
 func _tick_guardian_defense(dt: float) -> void:
@@ -501,7 +500,7 @@ func _schedule_auto_wave_start(delay_seconds: float) -> void:
 		return
 	auto_wave_delay_remaining = maxf(0.0, delay_seconds) if phase == "idle" else 0.0
 
-func _spawn_enemy(type_id: String, pos_override: Variant = null, wp_override: int = 1, reward_scale: float = 1.0) -> void:
+func _spawn_enemy(type_id: String, pos_override: Variant = null, wp_override: int = 1, reward_scale: float = 1.0, elite: bool = false) -> void:
 	if enemy_layer == null or path_manager == null:
 		return
 	var cfg := ConfigService.get_enemy_config(type_id)
@@ -509,7 +508,7 @@ func _spawn_enemy(type_id: String, pos_override: Variant = null, wp_override: in
 	var diff_scale := 1.0 + float(scale_lvl - 1) * 0.12
 	var hp_base := (45.0 + wave * 16.0 + pow(float(wave), 1.45) * 4.2) * diff_scale
 	var speed_base := 52.0 + wave * 4.5
-	var hp := roundi(hp_base * float(cfg["hp_factor"]))
+	var hp := roundi(hp_base * float(cfg["hp_factor"]) * (1.8 if elite and type_id != "boss" else 1.0) * (0.45 if reward_scale < 1.0 else 1.0))
 	var shield_factor := float(cfg.get("shield_factor", 0.0))
 	if wave >= 20 and (type_id == "boss" or type_id == "heavy"):
 		shield_factor += 0.35
@@ -529,9 +528,10 @@ func _spawn_enemy(type_id: String, pos_override: Variant = null, wp_override: in
 		"hp": hp,
 		"speed": speed_val,
 		"reward": reward,
-		"life_damage": int(cfg["life_damage"]),
+		"life_damage": int(cfg["life_damage"]) + int(elite and type_id != "boss"),
+		"elite": elite,
 		"shield_hp": shield_hp,
-		"split_into": str(cfg.get("split_into", "")),
+		"split_into": str(cfg.get("split_into", "")) if reward_scale == 1.0 else "",
 		"split_count": int(cfg.get("split_count", 0)),
 		"heal_amount": heal_amount,
 		"heal_radius": float(cfg.get("heal_radius", 0.0)),
@@ -549,7 +549,7 @@ func _move_enemies(dt: float) -> void:
 		if not is_instance_valid(enemy) or enemy.is_dead:
 			continue
 		var slowed_time := minf(dt, enemy.slow_timer)
-		var remaining_dist := enemy.get_current_speed() * slowed_time + enemy.base_speed * (dt - slowed_time)
+		var remaining_dist := enemy.get_current_speed() * slowed_time + enemy.get_current_speed(true) * (dt - slowed_time)
 		enemy.tick_slow(dt)
 
 		var pos := enemy.position
@@ -566,7 +566,7 @@ func _move_enemies(dt: float) -> void:
 			enemy.waypoint_index += 1
 			target = path_manager.get_waypoint(enemy.waypoint_index)
 
-		enemy.position = pos
+		enemy.advance_along_path(pos)
 		if target == null:
 			reached.append(enemy)
 
@@ -583,11 +583,11 @@ func _move_enemies(dt: float) -> void:
 		if path_manager != null:
 			path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
 		if sh_absorbed > 0 and eff_dmg > 0:
-			_spawn_floating_text(enemy.position, "-%d🛡 -%d♥" % [sh_absorbed, eff_dmg], Color(1.0, 0.45, 0.45, 1.0))
+			_spawn_floating_text(enemy.position, "护盾 −%d · 生命 −%d" % [sh_absorbed, eff_dmg], Color("#e7a38d"))
 		elif sh_absorbed > 0:
-			_spawn_floating_text(enemy.position, "护盾抵挡 -%d🛡" % sh_absorbed, Color(0.42, 0.88, 1.0, 1.0))
+			_spawn_floating_text(enemy.position, "护盾抵挡 −%d" % sh_absorbed, Color(0.42, 0.88, 1.0, 1.0))
 		else:
-			_spawn_floating_text(enemy.position, "-%d ♥" % eff_dmg, Color(1.0, 0.35, 0.38, 1.0))
+			_spawn_floating_text(enemy.position, "生命 −%d" % eff_dmg, Color("#e7a38d"))
 		enemies.erase(enemy)
 		enemy.queue_free()
 		state_changed.emit()
@@ -718,7 +718,7 @@ func use_battle_item(item_id: String) -> bool:
 					e.apply_slow(0.18, 4.5)
 					_spawn_vfx_burst(e.position, Color(0.45, 0.92, 1.0), 26.0, 6, 0.3)
 			var f_pos := path_manager.waypoints[int(path_manager.waypoints.size() / 2)] if (path_manager != null and path_manager.waypoints.size() > 0) else Vector2.ZERO
-			_spawn_floating_text(f_pos, "极寒冰冻 4.5s!", Color(0.45, 0.94, 1.0))
+			_spawn_floating_text(f_pos, "极寒冰冻 4.5s!", Color("#c6e2e7"))
 			AudioManager.play_sfx("upgrade")
 		"shield":
 			guardian_shield = mini(max_guardian_shield + 4, guardian_shield + 3)
@@ -728,7 +728,7 @@ func use_battle_item(item_id: String) -> bool:
 			if path_manager != null:
 				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
 			_spawn_vfx_burst(s_pos, Color(0.38, 0.85, 1.0), 54.0, 12, 0.38)
-			_spawn_floating_text(s_pos, "+3🛡 全塔超频!", Color(0.45, 0.92, 1.0))
+			_spawn_floating_text(s_pos, "护盾 +3 · 全塔超频", Color(0.45, 0.92, 1.0))
 			AudioManager.play_sfx("upgrade")
 		"heal":
 			lives = mini(max_lives, lives + 3)
@@ -736,7 +736,7 @@ func use_battle_item(item_id: String) -> bool:
 			if path_manager != null:
 				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
 			_spawn_vfx_burst(h_pos, Color(1.0, 0.48, 0.65), 48.0, 12, 0.38)
-			_spawn_floating_text(h_pos, "急救恢复 +3♥!", Color(1.0, 0.56, 0.72))
+			_spawn_floating_text(h_pos, "生命 +3", Color(1.0, 0.56, 0.72))
 			AudioManager.play_sfx("upgrade")
 
 	SaveService.record_quest_stat("items_used", 1)
@@ -761,7 +761,7 @@ func _sync_combat_crit() -> void:
 
 func _on_crit_landed(pos: Vector2, dmg: int) -> void:
 	if bool(SaveService.data.get("show_crit_text", true)):
-		_spawn_floating_text(pos + Vector2(0.0, -10.0), "暴击 %d!" % dmg, Color(1.0, 0.78, 0.2))
+		_spawn_floating_text(pos + Vector2(0.0, -10.0), "暴击 %d" % dmg, Color("#ffdd91"))
 
 func _try_spawn_loot_drop(pos: Vector2, enemy_type: String) -> void:
 	var base_chance := 0.12
@@ -818,20 +818,20 @@ func _on_loot_collected(drop_type: String, val: int, pos: Vector2) -> void:
 			bonus_crit_chance = minf(0.55, bonus_crit_chance + 0.05)
 			bonus_drop_rate = minf(0.55, bonus_drop_rate + 0.05)
 			_sync_combat_crit()
-			_spawn_floating_text(pos, "暴击/爆率 +%d%%!" % val, Color(0.78, 0.5, 1.0))
+			_spawn_floating_text(pos, "暴击/爆率 +%d%%!" % val, Color("#d7bfda"))
 		"repair":
 			lives = mini(max_lives, lives + val)
 			if path_manager != null:
 				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
-			_spawn_floating_text(pos, "体力恢复 +%d♥" % val, Color(0.35, 0.96, 0.58))
+			_spawn_floating_text(pos, "生命 +%d" % val, Color("#cfe1ad"))
 		"stamina":
 			SaveService.add_stamina(val, true)
-			_spawn_floating_text(pos, "补充体力 +%d⚡" % val, Color(0.38, 1.0, 0.64))
+			_spawn_floating_text(pos, "体力 +%d" % val, Color("#cfe1ad"))
 		"item_bomb", "item_freeze", "item_shield", "item_heal":
 			var iid := drop_type.trim_prefix("item_")
 			SaveService.add_item(iid, val)
 			var icfg := ConfigService.get_battle_item_config(iid)
-			_spawn_floating_text(pos, "获得 %s +%d!" % [str(icfg["name"]), val], Color(0.45, 0.88, 1.0))
+			_spawn_floating_text(pos, "获得 %s +%d!" % [str(icfg["name"]), val], Color("#c6e2e7"))
 		_:
 			gold += val
 			_spawn_gold_popup(pos, val)
@@ -849,7 +849,7 @@ func _spawn_vfx_burst(pos: Vector2, color: Color, radius: float, count: int, lif
 	layer.add_child(vfx)
 
 func _spawn_gold_popup(pos: Vector2, amount: int) -> void:
-	_spawn_floating_text(pos, "+%dg" % amount, Color(1.0, 0.88, 0.32, 1.0))
+	_spawn_floating_text(pos, "+%dg" % amount, Color("#f4cd82"))
 
 func _spawn_floating_text(pos: Vector2, text: String, color: Color) -> void:
 	if enemy_layer == null:
@@ -857,7 +857,9 @@ func _spawn_floating_text(pos: Vector2, text: String, color: Color) -> void:
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.position = pos + Vector2(-20.0, -24.0)
-	lbl.modulate = color
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_color_override("font_outline_color", Color("#573927"))
+	lbl.add_theme_constant_override("outline_size", 5)
 	lbl.add_theme_font_size_override("font_size", 13)
 	enemy_layer.add_child(lbl)
 	var tween := lbl.create_tween()

@@ -4,6 +4,7 @@ extends Control
 @export var map_root: Node2D
 
 @onready var gold_label: Label = %GoldLabel
+@onready var lives_label: Label = %LivesLabel
 @onready var wave_progress_bar: ProgressBar = %WaveProgressBar
 @onready var wave_label: Label = %WaveLabel
 @onready var banner_panel: PanelContainer = %BannerPanel
@@ -13,7 +14,6 @@ extends Control
 @onready var pause_button: Button = %PauseButton
 @onready var menu_button: Button = %MenuButton
 @onready var settings_overlay: ColorRect = %SettingsOverlay
-@onready var settings_card: PanelContainer = %SettingsCard
 @onready var settings_title_label: Label = %SettingsTitleLabel
 @onready var sfx_slider: HSlider = %SfxSlider
 @onready var auto_wave_button: Button = %AutoWaveButton
@@ -46,7 +46,7 @@ extends Control
 var _build_buttons: Dictionary = {}
 var _last_phase: String = ""
 var _wave_banner_timer: float = 0.0
-var _quick_build_map_pos: Vector2 = Vector2.INF
+var _build_level: int = 0
 
 func _ready() -> void:
 	next_wave_button.pressed.connect(func(): game_manager.start_wave())
@@ -67,18 +67,6 @@ func _ready() -> void:
 	home_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/HomeScene.tscn"))
 	quit_game_button.pressed.connect(func(): get_tree().quit())
 
-	var s_style := StyleBoxFlat.new()
-	s_style.bg_color = Color("#fff3dc")
-	s_style.border_color = Color("#b98961")
-	s_style.set_border_width_all(5)
-	s_style.set_corner_radius_all(22)
-	s_style.content_margin_left = 22
-	s_style.content_margin_right = 22
-	s_style.content_margin_top = 18
-	s_style.content_margin_bottom = 18
-	settings_card.add_theme_stylebox_override("panel", s_style)
-	settings_title_label.add_theme_color_override("font_color", Color(0.32, 0.18, 0.10))
-	help_tip_label.add_theme_color_override("font_color", Color(0.42, 0.24, 0.12))
 	orbital_button.pressed.connect(func(): game_manager.use_battle_item("bomb"))
 	freeze_button.pressed.connect(func(): game_manager.use_battle_item("freeze"))
 	overclock_button.pressed.connect(func(): game_manager.use_battle_item("shield"))
@@ -96,7 +84,6 @@ func _ready() -> void:
 		game_manager.tower_selected.connect(_on_tower_selected)
 		game_manager.quick_build_requested.connect(_on_quick_build_requested)
 
-	_rebuild_tower_buttons()
 	_refresh_ui()
 	_on_tower_selected(null)
 
@@ -110,71 +97,64 @@ func _process(delta: float) -> void:
 
 func _rebuild_tower_buttons() -> void:
 	for child in build_bar.get_children():
+		build_bar.remove_child(child)
 		child.queue_free()
 	_build_buttons.clear()
-
-	if game_manager == null:
-		return
-	var level := ConfigService.get_level_config(game_manager.current_level_id)
+	_build_level = game_manager.current_level_id
+	var level := ConfigService.get_level_config(_build_level)
 	var types: Array = level.get("available_tower_types", [])
 	for idx in range(types.size()):
 		var type_id := str(types[idx])
 		var cfg := ConfigService.get_tower_config(type_id)
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(58, 52)
-		var vbox := VBoxContainer.new()
-		vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_theme_constant_override("separation", 0)
-		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(32, 32)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tex_path: String = Tower.TEXTURE_MAP.get(type_id, "")
-		if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
-			icon.texture = load(tex_path)
-		vbox.add_child(icon)
-
-		var lbl := Label.new()
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.add_theme_color_override("font_color", Color(0.32, 0.18, 0.10))
-		lbl.text = "%d" % int(cfg["cost"])
-		vbox.add_child(lbl)
-
-		btn.add_child(vbox)
-		btn.pressed.connect(func(): game_manager.select_build_tower_type(type_id))
+		var btn := _create_build_button(type_id, cfg)
+		btn.pressed.connect(func():
+			quick_build_popup.hide()
+			game_manager.select_build_tower_type(type_id)
+		)
 		build_bar.add_child(btn)
 		_build_buttons[type_id] = btn
+
+func _create_build_button(type_id: String, cfg: Dictionary) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(52, 48)
+	button.theme_type_variation = &"SmallButton"
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", 30)
+	button.icon = load(Tower.get_tier_texture_path(type_id, 1))
+	button.text = str(cfg["cost"])
+	button.tooltip_text = str(cfg["name"])
+	return button
 
 func _refresh_ui() -> void:
 	if game_manager == null:
 		return
+	if _build_level != game_manager.current_level_id:
+		_rebuild_tower_buttons()
 	var level := ConfigService.get_level_config(game_manager.current_level_id)
-	gold_label.text = "%d" % game_manager.gold
+	gold_label.text = str(game_manager.gold)
+	lives_label.text = str(game_manager.lives)
+	lives_label.tooltip_text = "生命 %d · 护盾 %d" % [game_manager.lives, game_manager.guardian_shield]
 	var target_w := int(level["target_wave"])
 	wave_progress_bar.max_value = float(target_w)
 	wave_progress_bar.value = float(game_manager.wave)
 	wave_label.text = "%02d / %02d" % [game_manager.wave, target_w]
 	_refresh_skill_buttons()
 
-	if game_manager.phase == "idle" and game_manager.auto_wave_delay_remaining > 0.0:
-		next_wave_button.text = "%.0fs" % ceili(game_manager.auto_wave_delay_remaining)
+	if game_manager.phase == "idle" and game_manager.auto_wave_delay_remaining > 0.0 and SaveService.data.get("auto_wave_enabled", true):
+		next_wave_button.text = "开波 %.0f秒" % ceili(game_manager.auto_wave_delay_remaining)
 		next_wave_button.disabled = game_manager.is_paused
 	elif game_manager.phase == "idle":
-		next_wave_button.text = "▶"
+		next_wave_button.text = "开始波次"
 		next_wave_button.disabled = game_manager.is_paused
 	else:
-		next_wave_button.text = "⚔"
+		next_wave_button.text = "交战中"
 		next_wave_button.disabled = true
 
 	speed_button.text = _format_speed_text(game_manager.speed_multiplier)
-	pause_button.text = "▶" if game_manager.is_paused else "⏸"
-	pause_button.modulate = Color(1.0, 0.86, 0.36) if game_manager.is_paused else Color.WHITE
+	pause_button.text = "继续" if game_manager.is_paused else "暂停"
+	pause_button.theme_type_variation = &"SelectedButton" if game_manager.is_paused else &""
 
 	if _last_phase != game_manager.phase:
 		if game_manager.phase == "spawning":
@@ -183,12 +163,10 @@ func _refresh_ui() -> void:
 
 	if game_manager.is_paused:
 		banner_panel.visible = true
-		tutorial_label.modulate = Color(1.0, 0.94, 0.72)
-		tutorial_label.text = "⏸ 画面已暂停（可继续建塔 / 升级 / 标记障碍）"
-	elif _wave_banner_timer > 0.0 and game_manager.phase == "spawning" and (game_manager.wave % 5 == 0):
+		tutorial_label.text = "已暂停 · 仍可建塔、升级或标记障碍"
+	elif _wave_banner_timer > 0.0 and game_manager.phase == "spawning" and (game_manager.wave % 5 == 0 or game_manager.wave == target_w):
 		banner_panel.visible = true
-		tutorial_label.modulate = Color(1.0, 0.48, 0.45)
-		tutorial_label.text = "⚠ BOSS · %02d" % game_manager.wave
+		tutorial_label.text = "第 %02d 波 · 精英来袭" % game_manager.wave
 	else:
 		banner_panel.visible = false
 
@@ -199,7 +177,7 @@ func _refresh_ui() -> void:
 		var cost := int(cfg["cost"])
 		var is_selected: bool = (game_manager.selected_build_tower_type == type_id)
 		btn.disabled = game_manager.gold < cost
-		btn.modulate = Color(0.68, 1.0, 0.72) if is_selected else Color.WHITE
+		btn.theme_type_variation = &"SelectedButton" if is_selected else &"SmallButton"
 
 	if game_manager.selected_tower != null and is_instance_valid(game_manager.selected_tower):
 		_on_tower_selected(game_manager.selected_tower)
@@ -216,16 +194,16 @@ func _on_tower_selected(tower: Tower) -> void:
 	var stars := "★".repeat(tower.level) + "☆".repeat(Tower.MAX_LEVEL - tower.level)
 	var eff_crit := roundi(minf(0.85, tower.crit_chance + game_manager.get_effective_crit_bonus()) * 100.0)
 	var trait_txt := tower.get_tier_trait_label()
-	tower_info_label.text = "%s %s\n⚔%d ⚡%d%% ◎%.0f" % [stars, trait_txt, tower.damage, eff_crit, tower.attack_range]
-	target_mode_button.text = "◎ %s" % tower.get_target_mode_label()
+	tower_info_label.text = "%s  %s\n%s\n伤害 %d · 暴击 %d%% · 射程 %.0f" % [str(cfg["name"]), stars, trait_txt, tower.damage, eff_crit, tower.attack_range]
+	target_mode_button.text = "目标 · %s" % tower.get_target_mode_label()
 	if tower.can_upgrade():
 		var up_cost := tower.get_upgrade_cost()
-		upgrade_button.text = "⬆ %d" % up_cost
+		upgrade_button.text = "升级 · %d 金币" % up_cost
 		upgrade_button.disabled = game_manager.gold < up_cost
 	else:
-		upgrade_button.text = "MAX"
+		upgrade_button.text = "已满级"
 		upgrade_button.disabled = true
-	sell_button.text = "💰 +%d" % tower.get_sell_value()
+	sell_button.text = "出售 · +%d 金币" % tower.get_sell_value()
 
 func _refresh_skill_buttons() -> void:
 	if game_manager == null:
@@ -236,6 +214,7 @@ func _refresh_skill_buttons() -> void:
 	_update_item_button(heal_button, "heal")
 	var boost_cost := game_manager.get_tactical_boost_cost()
 	boost_button.text = "%d" % boost_cost
+	boost_button.tooltip_text = "战术增幅 · %d 金币" % boost_cost
 	boost_button.disabled = game_manager.gold < boost_cost
 
 func _update_item_button(btn: Button, item_id: String, active_rem: float = 0.0) -> void:
@@ -243,30 +222,26 @@ func _update_item_button(btn: Button, item_id: String, active_rem: float = 0.0) 
 	var count := SaveService.get_item_count(item_id)
 	var cfg := ConfigService.get_battle_item_config(item_id)
 	var fb_gold := int(cfg.get("gold_fallback", 80))
+	btn.tooltip_text = "%s [%s]" % [str(cfg["name"]), str(cfg["hotkey"])]
 	if active_rem > 0.0:
 		btn.text = "%.0fs" % ceili(active_rem)
 		btn.disabled = true
-		btn.modulate = Color(0.65, 0.96, 1.0)
 	elif cd > 0.0:
 		btn.text = "%.0fs" % ceili(cd)
 		btn.disabled = true
-		btn.modulate = Color.WHITE
 	elif count > 0:
 		btn.text = "×%d" % count
 		btn.disabled = game_manager.is_paused or (item_id == "bomb" and game_manager.enemies.is_empty())
-		btn.modulate = Color.WHITE
 	else:
 		btn.text = "%dg" % fb_gold
 		btn.disabled = game_manager.is_paused or game_manager.gold < fb_gold or (item_id == "bomb" and game_manager.enemies.is_empty())
-		btn.modulate = Color(1.0, 0.92, 0.68)
 
 func _on_quick_build_requested(local_pos: Vector2) -> void:
 	if local_pos == Vector2.INF:
-		_quick_build_map_pos = Vector2.INF
 		quick_build_popup.visible = false
 		return
-	_quick_build_map_pos = local_pos
 	for child in quick_build_row.get_children():
+		quick_build_row.remove_child(child)
 		child.queue_free()
 	var level := ConfigService.get_level_config(game_manager.current_level_id)
 	var types: Array = level.get("available_tower_types", [])
@@ -274,42 +249,20 @@ func _on_quick_build_requested(local_pos: Vector2) -> void:
 		var tid := str(tid_v)
 		var cfg := ConfigService.get_tower_config(tid)
 		var cost := int(cfg["cost"])
-		var qbtn := Button.new()
-		qbtn.custom_minimum_size = Vector2(52, 48)
-		var vb := VBoxContainer.new()
-		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vb.alignment = BoxContainer.ALIGNMENT_CENTER
-		vb.add_theme_constant_override("separation", 0)
-		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(26, 26)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tpath: String = Tower.TEXTURE_MAP.get(tid, "")
-		if not tpath.is_empty() and ResourceLoader.exists(tpath):
-			ic.texture = load(tpath)
-		vb.add_child(ic)
-		var clbl := Label.new()
-		clbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		clbl.add_theme_font_size_override("font_size", 10)
-		clbl.add_theme_color_override("font_color", Color(0.32, 0.18, 0.10))
-		clbl.text = "%d" % cost
-		vb.add_child(clbl)
-		qbtn.add_child(vb)
+		var qbtn := _create_build_button(tid, cfg)
 		qbtn.disabled = game_manager.gold < cost
-		var target_pos := _quick_build_map_pos
 		qbtn.pressed.connect(func():
 			quick_build_popup.visible = false
-			game_manager.create_tower(tid, target_pos)
+			game_manager.create_tower(tid, local_pos)
 		)
 		quick_build_row.add_child(qbtn)
 	var screen_pos := map_root.to_global(local_pos)
-	var pop_w := maxf(240.0, types.size() * 58.0 + 16.0)
+	var pop_w := maxf(240.0, types.size() * 58.0 + 22.0)
 	quick_build_popup.size = Vector2(pop_w, 60.0)
 	var px := clampf(screen_pos.x - pop_w * 0.5, 16.0, 1280.0 - pop_w - 16.0)
-	var py := clampf(screen_pos.y - 84.0, 68.0, 560.0)
+	var py := screen_pos.y - 84.0
+	if py < 72.0:
+		py = screen_pos.y + 24.0
 	quick_build_popup.position = Vector2(px, py)
 	quick_build_popup.visible = true
 
@@ -325,13 +278,13 @@ func _open_settings() -> void:
 	settings_overlay.visible = true
 
 func _format_speed_text(sp: float) -> String:
-	return "1.5X" if absf(sp - 1.5) < 0.1 else ("2X" if sp >= 1.75 else "1X")
+	return "1.5×" if absf(sp - 1.5) < 0.1 else ("2×" if sp >= 1.75 else "1×")
 
 func _refresh_settings_labels() -> void:
-	auto_wave_button.text = "⏱ 自动开波: %s" % ("开" if bool(SaveService.data.get("auto_wave_enabled", true)) else "关")
-	default_speed_button.text = "⏩ 默认倍速: %s" % _format_speed_text(clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 2.0))
-	crit_text_button.text = "⚡ 暴击飘字: %s" % ("开" if bool(SaveService.data.get("show_crit_text", true)) else "关")
-	vfx_button.text = "✨ 粒子特效: %s" % ("开" if bool(SaveService.data.get("vfx_enabled", true)) else "关")
+	auto_wave_button.text = "自动开波 · %s" % ("开" if bool(SaveService.data.get("auto_wave_enabled", true)) else "关")
+	default_speed_button.text = "默认倍速 · %s" % _format_speed_text(clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 2.0))
+	crit_text_button.text = "暴击飘字 · %s" % ("开" if bool(SaveService.data.get("show_crit_text", true)) else "关")
+	vfx_button.text = "粒子特效 · %s" % ("开" if bool(SaveService.data.get("vfx_enabled", true)) else "关")
 
 func _close_settings() -> void:
 	settings_overlay.visible = false
@@ -348,6 +301,7 @@ func _on_auto_wave_toggled() -> void:
 	SaveService.data["auto_wave_enabled"] = not cur
 	SaveService.save_data()
 	_refresh_settings_labels()
+	_refresh_ui()
 
 func _on_default_speed_cycled() -> void:
 	var sp := float(SaveService.data.get("default_speed", 1.0))
@@ -404,7 +358,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			quick_build_popup.visible = false
 			game_manager.select_build_tower_type("")
 			game_manager.select_tower(null)
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			var idx := int(event.keycode - KEY_1)
 			var level := ConfigService.get_level_config(game_manager.current_level_id)
 			var types: Array = level.get("available_tower_types", [])

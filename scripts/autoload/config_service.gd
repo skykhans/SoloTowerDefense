@@ -1,5 +1,10 @@
 extends Node
 
+const TOWER_UNLOCK_LEVELS := {
+	"rapid": 1, "cannon": 1, "frost": 3, "burst": 5, "sniper": 7,
+	"mortar": 10, "artillery": 12, "space_carrier": 21, "ufo": 26,
+}
+
 const TOWERS: Dictionary = {
 	"rapid": {
 		"id": "rapid",
@@ -14,7 +19,7 @@ const TOWERS: Dictionary = {
 		"slow_duration": 0.0,
 		"crit_chance": 0.10,
 		"crit_multiplier": 1.75,
-		"color": Color(0.28, 0.78, 0.96),
+		"color": Color("#d1a468"),
 	},
 	"cannon": {
 		"id": "cannon",
@@ -29,7 +34,7 @@ const TOWERS: Dictionary = {
 		"slow_duration": 0.0,
 		"crit_chance": 0.08,
 		"crit_multiplier": 1.85,
-		"color": Color(0.95, 0.48, 0.24),
+		"color": Color("#b28750"),
 	},
 	"frost": {
 		"id": "frost",
@@ -44,7 +49,7 @@ const TOWERS: Dictionary = {
 		"slow_duration": 1.8,
 		"crit_chance": 0.08,
 		"crit_multiplier": 1.6,
-		"color": Color(0.45, 0.92, 1.0),
+		"color": Color("#9fc8d5"),
 	},
 	"burst": {
 		"id": "burst",
@@ -59,7 +64,7 @@ const TOWERS: Dictionary = {
 		"slow_duration": 0.0,
 		"crit_chance": 0.14,
 		"crit_multiplier": 1.75,
-		"color": Color(0.98, 0.82, 0.28),
+		"color": Color("#c68c57"),
 	},
 	"sniper": {
 		"id": "sniper",
@@ -74,7 +79,7 @@ const TOWERS: Dictionary = {
 		"slow_duration": 0.0,
 		"crit_chance": 0.28,
 		"crit_multiplier": 2.2,
-		"color": Color(0.76, 0.46, 0.96),
+		"color": Color("#b6a2bc"),
 	},
 	"mortar": {
 		"id": "mortar",
@@ -89,68 +94,118 @@ const TOWERS: Dictionary = {
 		"slow_duration": 0.0,
 		"crit_chance": 0.12,
 		"crit_multiplier": 1.9,
-		"color": Color(0.92, 0.28, 0.36),
+		"color": Color("#7c9e89"),
 	},
+	"artillery": {
+		"id": "artillery",
+		"name": "野战大炮",
+		"cost": 125,
+		"range": 175.0,
+		"fire_interval": 1.48,
+		"damage": 56,
+		"projectile_speed": 290.0,
+		"splash_radius": 56.0,
+		"slow_factor": 1.0,
+		"slow_duration": 0.0,
+		"crit_chance": 0.10,
+		"crit_multiplier": 1.9,
+		"color": Color("#ad734c"),
+	},
+	"space_carrier": {
+		"id": "space_carrier",
+		"name": "航天母舰",
+		"cost": 190,
+		"range": 188.0,
+		"fire_interval": 1.46,
+		"damage": 70,
+		"projectile_speed": 320.0,
+		"splash_radius": 74.0,
+		"slow_factor": 1.0,
+		"slow_duration": 0.0,
+		"crit_chance": 0.13,
+		"crit_multiplier": 1.9,
+		"color": Color("#76939e"),
+	},
+	"ufo": {
+		"id": "ufo",
+		"name": "外星飞船",
+		"cost": 205,
+		"range": 180.0,
+		"fire_interval": 1.2,
+		"damage": 85,
+		"projectile_speed": 390.0,
+		"splash_radius": 30.0,
+		"slow_factor": 0.82,
+		"slow_duration": 1.2,
+		"crit_chance": 0.18,
+		"crit_multiplier": 2.0,
+		"color": Color("#a782a5"),
+	},
+}
+
+const ENEMY_UNLOCK_LEVELS := {
+	"normal": 1, "fast": 3, "shield": 5, "split": 7, "healer": 10,
+	"heavy": 13, "berserker": 16, "stealth": 21, "boss": 26,
 }
 
 const ENEMIES: Dictionary = {
 	"normal": {
 		"id": "normal",
-		"name": "异星侦察虫",
-		"hp_factor": 1.0,
+		"name": "兔子",
+		"hp_factor": 0.90,
 		"speed_factor": 1.0,
 		"reward_bonus": 0,
 		"life_damage": 1,
 		"radius": 14.0,
-		"color": Color(0.86, 0.34, 0.34),
+		"color": Color("#d6ad81"),
 	},
 	"fast": {
 		"id": "fast",
-		"name": "迅捷星翼兽",
-		"hp_factor": 0.85,
+		"name": "赤狐",
+		"hp_factor": 1.05,
 		"speed_factor": 1.52,
 		"reward_bonus": 6,
 		"life_damage": 1,
 		"radius": 12.0,
-		"color": Color(0.98, 0.72, 0.24),
+		"color": Color("#c18552"),
 	},
 	"heavy": {
 		"id": "heavy",
-		"name": "泰坦巨兽",
-		"hp_factor": 2.25,
+		"name": "野猪",
+		"hp_factor": 1.23,
 		"speed_factor": 0.78,
 		"reward_bonus": 12,
 		"life_damage": 2,
 		"radius": 17.0,
-		"color": Color(0.55, 0.42, 0.68),
+		"color": Color("#a97d59"),
 	},
 	"shield": {
 		"id": "shield",
-		"name": "晶甲护盾虫",
-		"hp_factor": 1.35,
+		"name": "犀牛",
+		"hp_factor": 2.36,
 		"speed_factor": 0.92,
 		"reward_bonus": 16,
 		"life_damage": 2,
 		"radius": 16.0,
-		"shield_factor": 0.75,
-		"color": Color(0.32, 0.72, 0.95),
+		"shield_factor": 0.32,
+		"color": Color("#aca397"),
 	},
 	"split": {
 		"id": "split",
-		"name": "裂变共生体",
-		"hp_factor": 1.15,
+		"name": "灰狼",
+		"hp_factor": 1.70,
 		"speed_factor": 1.08,
 		"reward_bonus": 14,
 		"life_damage": 1,
 		"radius": 15.0,
-		"split_into": "fast",
+		"split_into": "split",
 		"split_count": 2,
-		"color": Color(0.55, 0.9, 0.38),
+		"color": Color("#9b9894"),
 	},
 	"healer": {
 		"id": "healer",
-		"name": "母巢治愈虫",
-		"hp_factor": 1.05,
+		"name": "棕熊",
+		"hp_factor": 1.88,
 		"speed_factor": 0.96,
 		"reward_bonus": 18,
 		"life_damage": 1,
@@ -158,39 +213,38 @@ const ENEMIES: Dictionary = {
 		"heal_factor": 0.18,
 		"heal_radius": 120.0,
 		"heal_interval": 2.4,
-		"color": Color(0.34, 0.92, 0.68),
+		"color": Color("#aa7958"),
 	},
 	"berserker": {
 		"id": "berserker",
-		"name": "狂暴掠食者",
-		"hp_factor": 1.65,
+		"name": "老虎",
+		"hp_factor": 2.80,
 		"speed_factor": 1.05,
 		"reward_bonus": 22,
 		"life_damage": 2,
 		"radius": 16.0,
-		"color": Color(1.0, 0.38, 0.18),
+		"color": Color("#ce9756"),
 	},
 	"stealth": {
 		"id": "stealth",
-		"name": "幽影潜行兽",
-		"hp_factor": 1.25,
+		"name": "狮子",
+		"hp_factor": 3.32,
 		"speed_factor": 1.38,
 		"reward_bonus": 26,
 		"life_damage": 2,
 		"radius": 14.0,
 		"shield_factor": 0.55,
-		"color": Color(0.62, 0.52, 0.96),
+		"color": Color("#c39358"),
 	},
 	"boss": {
 		"id": "boss",
-		"name": "虚空利维坦 Boss",
-		"hp_factor": 4.8,
+		"name": "大象",
+		"hp_factor": 4.80,
 		"speed_factor": 0.74,
 		"reward_bonus": 32,
 		"life_damage": 4,
 		"radius": 21.0,
-		"is_boss": true,
-		"color": Color(0.95, 0.18, 0.42),
+		"color": Color("#a89b9f"),
 	},
 }
 
@@ -300,7 +354,7 @@ const BATTLE_ITEMS: Dictionary = {
 		"tex": "res://assets/textures/ui/icon_freeze.png",
 		"gold_fallback": 75,
 		"hotkey": "W",
-		"desc": "冻结全场外星敌军4.5秒（移速降至18%），化解突破危机！",
+		"desc": "冻结全场动物4.5秒（移速降至18%），化解突破危机！",
 	},
 	"shield": {
 		"id": "shield",
@@ -320,13 +374,11 @@ const BATTLE_ITEMS: Dictionary = {
 	},
 }
 
-const STORY_INTRO := "2147 年，深空外星虫群与机械舰队突袭太阳系！作为「保卫地球」防卫军总指挥官，部署地球防卫炮塔、清理陨石残骸、死守蓝色地球核心！"
-
 const QUESTS: Array[Dictionary] = [
 	{
 		"id": "q_kill_30",
-		"name": "外星清道夫",
-		"desc": "累计消灭 30 名外星敌人",
+		"name": "防线巡逻",
+		"desc": "累计击退 30 只动物",
 		"stat": "kills",
 		"target": 30,
 		"reward_stamina": 15,
@@ -410,10 +462,10 @@ const QUESTS: Array[Dictionary] = [
 ]
 
 const HIDDEN_NAMES: Array[String] = [
-	"隐藏关·陨石宝藏带",
-	"隐藏关·异星幽灵哨站",
-	"隐藏关·失落天空岛",
-	"隐藏关·月球暗面裂谷",
+	"陨石宝藏带",
+	"异星幽灵哨站",
+	"失落天空岛",
+	"月球暗面裂谷",
 ]
 
 const HIDDEN_MODIFIERS: Array[Dictionary] = [
@@ -470,32 +522,20 @@ const BASES: Dictionary = {
 	9: {"id": "aegis", "name": "星穹终极底座", "color": Color(1.0, 0.88, 0.42), "dmg_mult": 1.20, "range_mult": 1.15, "fire_mult": 0.85, "crit_bonus": 0.12, "drop_bonus": 0.08},
 }
 
-const LEVEL_UNLOCK_ENEMY: Dictionary = {
-	1: "normal",
-	2: "fast",
-	3: "shield",
-	4: "heavy",
-	5: "split",
-	6: "healer",
-	7: "berserker",
-	8: "stealth",
-	9: "boss",
-}
-
 const CHAPTERS: Array[Dictionary] = [
-	{"id": 1, "name": "第一章 · 山川险隘", "description": "外星先遣虫群降临地球山脉哨所，依托险峻山道布防。", "level_ids": [1, 2, 3, 4, 5]},
-	{"id": 2, "name": "第二章 · 大河流域", "description": "异种沿着全球大河流域推进，利用河岸阵地阻击敌军。", "level_ids": [6, 7, 8, 9, 10]},
-	{"id": 3, "name": "第三章 · 浩瀚大洋", "description": "海域防线全面告急，航母打击群与战机驰援大洋岛链。", "level_ids": [11, 12, 13, 14, 15]},
-	{"id": 4, "name": "第四章 · 中国名城", "description": "死守北京、上海、泉州、晋江等东方名城与地标，迎战狂暴异种。", "level_ids": [16, 17, 18, 19, 20]},
-	{"id": 5, "name": "第五章 · 世界都市", "description": "驰援纽约、伦敦、巴黎、东京等世界名城，守卫人类文明。", "level_ids": [21, 22, 23, 24, 25]},
-	{"id": 6, "name": "第六章 · 全球决战", "description": "从极地科考站到地球联合指挥中心，彻底肃清外星母巢！", "level_ids": [26, 27, 28, 29, 30]},
+	{"id": 1, "name": "第一章 · 山川险隘", "description": "兔子、赤狐和野猪沿山间小路奔向防线。", "level_ids": [1, 2, 3, 4, 5]},
+	{"id": 2, "name": "第二章 · 大河流域", "description": "灰狼和棕熊沿河岸靠近防线。", "level_ids": [6, 7, 8, 9, 10]},
+	{"id": 3, "name": "第三章 · 浩瀚大洋", "description": "犀牛会在岛链关卡登场。", "level_ids": [11, 12, 13, 14, 15]},
+	{"id": 4, "name": "第四章 · 中国名城", "description": "死守北京、上海、泉州、晋江等东方名城与地标，迎战老虎。", "level_ids": [16, 17, 18, 19, 20]},
+	{"id": 5, "name": "第五章 · 世界都市", "description": "驰援纽约、伦敦、巴黎、东京等世界名城，迎战狮群。", "level_ids": [21, 22, 23, 24, 25]},
+	{"id": 6, "name": "第六章 · 全球决战", "description": "从极地科考站到地球联合指挥中心，挡住大象的进攻！", "level_ids": [26, 27, 28, 29, 30]},
 ]
 
 const LEVEL_NAMES: Array[String] = [
 	"长城烽燧", "泰山天街", "昆仑山口", "阿尔卑斯雪峰", "富士山麓",
 	"长江三峡", "黄河壶口", "尼罗河谷", "亚马逊雨林", "多瑙河畔",
 	"东海哨岛", "南海珊瑚礁", "马六甲海峡", "太平洋环礁", "百慕大海域",
-	"北京·故宫防线", "上海·陆家嘴", "泉州·东西塔防线", "晋江·世纪防区", "香港·维多利亚港",
+	"北京·故宫防线", "上海·陆家嘴", "泉州·东西塔防线", "晋江·五店市", "香港·维多利亚港",
 	"纽约·曼哈顿", "纽约·自由女神岛", "伦敦·泰晤士河", "巴黎·埃菲尔铁塔", "东京·晴空塔",
 	"迪拜·哈利法塔", "悉尼·歌剧院湾", "南极·冰穹站", "北极·极光防区", "地球联合指挥部",
 ]
@@ -601,37 +641,29 @@ func _build_unique_path(level_id: int) -> Array[Vector2]:
 		nodes.append(Vector2i(nx, ny))
 	return _smooth_orthogonal_path(nodes)
 
-func _pick_obstacle_kind(rng: RandomNumberGenerator, level_id: int) -> Dictionary:
-	var eff_lvl := 15 if level_id > 30 else level_id
-	var kinds: Array[String]
-	if eff_lvl <= 5:
-		kinds = ["bush", "tree", "rock", "crystal", "crate"]
-	elif eff_lvl <= 10:
-		kinds = ["bush", "tree", "rock", "crate", "barrel", "crystal"]
-	elif eff_lvl <= 15:
-		kinds = ["barrel", "crate", "rock", "crystal", "bush", "tree"]
-	elif eff_lvl <= 27:
-		kinds = ["crate", "barrel", "bush", "tree", "rock", "crystal"]
-	else:
-		kinds = ["crystal", "rock", "barrel", "crate", "bush"]
-	var k := kinds[rng.randi_range(0, kinds.size() - 1)]
-	match k:
-		"bush":
-			return {"kind": "bush", "radius": 24.0, "hp_mult": 0.65, "reward_mult": 0.65}
-		"barrel":
-			return {"kind": "barrel", "radius": 24.0, "hp_mult": 0.72, "reward_mult": 0.75}
-		"crate":
-			return {"kind": "crate", "radius": 27.0, "hp_mult": 1.00, "reward_mult": 1.00}
-		"crystal":
-			return {"kind": "crystal", "radius": 28.0, "hp_mult": 1.15, "reward_mult": 1.25}
-		"rock":
-			return {"kind": "rock", "radius": 29.0, "hp_mult": 1.22, "reward_mult": 1.15}
-		_:
-			return {"kind": "tree", "radius": 31.0, "hp_mult": 1.45, "reward_mult": 1.50}
+const OBSTACLE_STATS := {
+	"bush": Vector3(24, 0.65, 0.65), "barrel": Vector3(24, 0.72, 0.75),
+	"crate": Vector3(27, 1.00, 1.00), "crystal": Vector3(28, 1.15, 1.25),
+	"rock": Vector3(29, 1.22, 1.15), "tree": Vector3(30, 1.45, 1.50),
+	"pebbles": Vector3(19, 0.72, 0.70), "grass": Vector3(17, 0.35, 0.42),
+	"flowers": Vector3(18, 0.43, 0.48), "fern": Vector3(21, 0.56, 0.54),
+	"sapling": Vector3(27, 0.95, 0.95), "spruce": Vector3(30, 1.28, 1.25),
+	"mushrooms": Vector3(19, 0.52, 0.55), "reeds": Vector3(20, 0.56, 0.62),
+	"dryshrub": Vector3(22, 0.67, 0.68),
+}
 
-func _build_unique_obstacles(level_id: int, pts: Array[Vector2], target_override: int = -1) -> Array[Dictionary]:
+const OBSTACLE_PALETTES := [
+	["rock", "pebbles", "grass", "flowers", "spruce", "fern", "mushrooms", "tree", "crate"],
+	["pebbles", "reeds", "grass", "flowers", "sapling", "fern", "mushrooms", "rock", "crate"],
+	["reeds", "grass", "dryshrub", "pebbles", "crystal", "flowers", "bush", "crate", "barrel"],
+	["pebbles", "grass", "flowers", "fern", "sapling", "tree", "bush", "rock", "crate"],
+	["grass", "flowers", "dryshrub", "sapling", "bush", "pebbles", "fern", "crate", "barrel"],
+	["pebbles", "crystal", "rock", "dryshrub", "spruce", "crate", "barrel"],
+]
+
+func _build_unique_obstacles(level_id: int, pts: Array[Vector2], seed_value: int) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = level_id * 104729 + 53
+	rng.seed = seed_value * 104729 + 53
 
 	var near_path_cells: Array[Vector2] = []
 	var outer_cells: Array[Vector2] = []
@@ -671,7 +703,7 @@ func _build_unique_obstacles(level_id: int, pts: Array[Vector2], target_override
 			arr[i] = arr[j]
 			arr[j] = tmp
 
-	var target_count := target_override if target_override > 0 else (16 + mini(6, int((clampi(level_id, 1, 30) - 1) / 5) + (level_id % 3)))
+	var target_count := 23 + int((level_id - 1) / 5) + level_id % 3
 	var max_near_obs := maxi(0, near_path_cells.size() - open_near_quota)
 	var chosen: Array[Vector2] = []
 
@@ -697,15 +729,25 @@ func _build_unique_obstacles(level_id: int, pts: Array[Vector2], target_override
 			if not (p in chosen):
 				chosen.append(p)
 
+	var terrain_palette: Array = OBSTACLE_PALETTES[(level_id - 1) / 5]
+	if level_id in [4, 28, 29]:
+		terrain_palette = ["rock", "pebbles", "crystal", "spruce", "dryshrub", "crate"]
+	elif level_id in [8, 26]:
+		terrain_palette = ["pebbles", "dryshrub", "rock", "grass", "reeds", "crate"]
+	var palette := terrain_palette.duplicate()
 	var result: Array[Dictionary] = []
 	for pos in chosen:
-		var spec := _pick_obstacle_kind(rng, level_id)
+		if palette.is_empty():
+			palette = terrain_palette.duplicate()
+		var index := rng.randi_range(0, palette.size() - 1)
+		var kind: String = palette.pop_at(index)
+		var stats: Vector3 = OBSTACLE_STATS[kind]
 		result.append({
 			"position": pos,
-			"radius": spec["radius"],
-			"kind": spec["kind"],
-			"hp_mult": spec["hp_mult"],
-			"reward_mult": spec["reward_mult"],
+			"radius": stats.x,
+			"kind": kind,
+			"hp_mult": stats.y,
+			"reward_mult": stats.z,
 		})
 	return result
 
@@ -716,17 +758,12 @@ func _init_levels() -> void:
 		var path_id := "path-%d" % lvl_id
 		var pts := _build_unique_path(lvl_id)
 		_paths[path_id] = pts
-		var obs := _build_unique_obstacles(lvl_id, pts)
+		var obs := _build_unique_obstacles(lvl_id, pts, lvl_id)
 
-		var avail: Array[String] = ["rapid", "cannon"]
-		if lvl_id >= 3:
-			avail.append("frost")
-		if lvl_id >= 5:
-			avail.append("burst")
-		if lvl_id >= 7:
-			avail.append("sniper")
-		if lvl_id >= 10:
-			avail.append("mortar")
+		var avail: Array[String] = []
+		for tower_id: String in TOWER_UNLOCK_LEVELS:
+			if lvl_id >= TOWER_UNLOCK_LEVELS[tower_id]:
+				avail.append(tower_id)
 
 		var chapter_id := ((lvl_id - 1) / 5) + 1
 		var wave_start := 1 + int((lvl_id - 1) / 3)
@@ -768,9 +805,8 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 	_paths["path-hidden"] = pts
 	var mod_cfg: Dictionary = HIDDEN_MODIFIERS[rng.randi_range(0, HIDDEN_MODIFIERS.size() - 1)]
 	var title: String = HIDDEN_NAMES[rng.randi_range(0, HIDDEN_NAMES.size() - 1)]
-	var hid_obs_count := 24 if str(mod_cfg.get("id", "")) == "treasure" else 20
-	var obs := _build_unique_obstacles(seed_val, pts, hid_obs_count)
 	var bg_lvl := rng.randi_range(1, 30)
+	var obs := _build_unique_obstacles(bg_lvl, pts, seed_val)
 	_hidden_level = {
 		"id": 101,
 		"chapter_id": ((bg_lvl - 1) / 5) + 1,
@@ -784,7 +820,7 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 		"wave_start": 1,
 		"target_wave": 8,
 		"first_clear_coin_reward": 220,
-		"available_tower_types": ["rapid", "burst", "frost", "cannon", "sniper", "mortar"],
+		"available_tower_types": TOWER_UNLOCK_LEVELS.keys(),
 		"obstacles": obs,
 	}
 	return _hidden_level
@@ -805,9 +841,15 @@ func get_tower_tier_summary(type_id: String, tier: int) -> String:
 		"cannon":
 			return ["1级(重炮溅射)：单炮轰击42px范围溅射", "2级(破盾重炮)：双联穿甲炮，对敌护盾造成2倍伤害", "3级★(超重震荡炮)：三炮黄金甲，大范围溅射附带减速与1.45倍清障！"][clampi(tier - 1, 0, 2)]
 		"sniper":
-			return ["1级(超远狙击)：单轨轨道激光高暴击单点秒杀", "2级(精密锁敌)：金翼轨道炮，暴击率+12%暴伤+35%", "3级★(贯穿连锁激光)：终极星光核心，命中后弹射连锁攻击2名友军！"][clampi(tier - 1, 0, 2)]
+			return ["1级(超远狙击)：单轨轨道激光高暴击单点秒杀", "2级(精密锁敌)：金翼轨道炮，暴击率+12%暴伤+35%", "3级★(贯穿连锁激光)：终极星光核心，连锁攻击 2 个额外目标！"][clampi(tier - 1, 0, 2)]
 		"mortar":
 			return ["1级(舰载轰炸)：斜角甲板范围轰炸68px", "2级(燃烧弹群)：重型黄金舰桥，轰炸扩大至88px并附带暴击", "3级★(双舰洗地)：全甲板3机编队，双倍轰炸次数与1.6倍拆障威力！"][clampi(tier - 1, 0, 2)]
+		"artillery":
+			return ["重型炮弹 · 范围伤害", "加固炮管 · 溅射扩大并破盾", "攻城炮弹 · 大范围震荡减速"][tier - 1]
+		"space_carrier":
+			return ["舰载飞行器 · 范围轰炸", "双侧甲板 · 爆炸范围与暴击提升", "双机出击 · 双弹广域轰炸"][tier - 1]
+		"ufo":
+			return ["脉冲环 · 小范围减速", "增幅脉冲 · 暴击和减速范围提升", "跳跃脉冲 · 命中后连锁两只动物"][tier - 1]
 	return ""
 
 func get_quests() -> Array[Dictionary]:
@@ -857,52 +899,28 @@ func get_base_for_level(level_id: int) -> Dictionary:
 	b["crit_bonus"] = float(b["crit_bonus"]) + scale_bonus * 0.5
 	return b
 
-func get_unlock_enemy_for_level(level_id: int) -> Dictionary:
-	var tier := ((clampi(level_id, 1, 30) - 1) % 9) + 1
-	var e_id := str(LEVEL_UNLOCK_ENEMY.get(tier, "normal"))
-	return get_enemy_config(e_id)
-
-func create_wave_definition(wave: int, level_id: int = 9) -> Dictionary:
-	var total: int = 10 + wave * 3
+func create_wave_definition(wave: int, level_id: int) -> Dictionary:
+	var total := 10 + wave * 3
 	var entries: Array[Dictionary] = []
-
-	if wave % 5 == 0:
-		var escort_heavy: int = maxi(2, int(floor(wave * 0.6))) if level_id >= 4 else 0
-		var escort_healer: int = maxi(1, int(floor(wave * 0.3))) if (level_id >= 6 and wave >= 5) else 0
-		var normal_cnt: int = maxi(0, total - escort_heavy - escort_healer - 1)
-		if normal_cnt > 0:
-			entries.append({"enemy_type": "normal", "count": normal_cnt, "interval": 0.48})
-		if escort_heavy > 0:
-			entries.append({"enemy_type": "heavy", "count": escort_heavy, "interval": 0.62})
-		if escort_healer > 0:
-			entries.append({"enemy_type": "healer", "count": escort_healer, "interval": 0.65})
-		entries.append({"enemy_type": "boss", "count": 1, "interval": 1.1})
-		return {"wave": wave, "entries": entries, "total_count": total}
-
-	var fast_count: int = maxi(2, int(floor(total * 0.24))) if level_id >= 2 else 0
-	var shield_count: int = maxi(1, int(floor(total * 0.14))) if (level_id >= 3 and wave >= 2) else 0
-	var heavy_count: int = maxi(1, int(floor(total * 0.16))) if (level_id >= 4 and wave >= 3) else 0
-	var split_count: int = maxi(1, int(floor(total * 0.12))) if (level_id >= 5 and wave >= 4) else 0
-	var healer_count: int = maxi(1, int(floor(total * 0.08))) if (level_id >= 6 and wave >= 5) else 0
-	var berserker_count: int = maxi(1, int(floor(total * 0.10))) if (level_id >= 7 and wave >= 6) else 0
-	var stealth_count: int = maxi(1, int(floor(total * 0.10))) if (level_id >= 8 and wave >= 7) else 0
-	var normal_count: int = maxi(0, total - fast_count - heavy_count - shield_count - split_count - healer_count - berserker_count - stealth_count)
-
-	if normal_count > 0:
-		entries.append({"enemy_type": "normal", "count": normal_count, "interval": 0.50})
-	if fast_count > 0:
-		entries.append({"enemy_type": "fast", "count": fast_count, "interval": 0.38})
-	if shield_count > 0:
-		entries.append({"enemy_type": "shield", "count": shield_count, "interval": 0.58})
-	if split_count > 0:
-		entries.append({"enemy_type": "split", "count": split_count, "interval": 0.54})
-	if healer_count > 0:
-		entries.append({"enemy_type": "healer", "count": healer_count, "interval": 0.64})
-	if berserker_count > 0:
-		entries.append({"enemy_type": "berserker", "count": berserker_count, "interval": 0.55})
-	if stealth_count > 0:
-		entries.append({"enemy_type": "stealth", "count": stealth_count, "interval": 0.45})
-	if heavy_count > 0:
-		entries.append({"enemy_type": "heavy", "count": heavy_count, "interval": 0.68})
-
+	var is_elite_wave := wave % 5 == 0 or wave == int(get_level_config(level_id)["target_wave"])
+	# Secret stages use the roster of their generated battlefield.
+	var roster_level := int(get_hidden_level()["bg_level_id"]) if level_id == 101 else level_id
+	var unlocked := ENEMY_UNLOCK_LEVELS.keys().filter(func(id): return roster_level >= ENEMY_UNLOCK_LEVELS[id])
+	var leader: String = unlocked.back()
+	var remaining := total - int(is_elite_wave)
+	var mixes := {
+		"fast": [0.24, 0.38], "shield": [0.14, 0.58], "split": [0.12, 0.54],
+		"healer": [0.08, 0.64], "heavy": [0.13, 0.68],
+		"berserker": [0.10, 0.55], "stealth": [0.10, 0.45],
+	}
+	for enemy_id: String in unlocked:
+		if not mixes.has(enemy_id) or (is_elite_wave and enemy_id == leader):
+			continue
+		var mix: Array = mixes[enemy_id]
+		var count := maxi(1, floori(total * float(mix[0])))
+		entries.append({"enemy_type": enemy_id, "count": count, "interval": mix[1]})
+		remaining -= count
+	entries.push_front({"enemy_type": "normal", "count": remaining, "interval": 0.50})
+	if is_elite_wave:
+		entries.append({"enemy_type": leader, "count": 1, "interval": 1.1, "elite": true})
 	return {"wave": wave, "entries": entries, "total_count": total}

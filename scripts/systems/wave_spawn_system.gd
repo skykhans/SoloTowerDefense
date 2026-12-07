@@ -21,11 +21,11 @@ func stop() -> void:
 func is_active() -> bool:
 	return _active
 
-func tick(dt: float) -> Array[String]:
+func tick(dt: float) -> Array[Dictionary]:
 	if _wave.is_empty() or not _active:
 		return []
 
-	var spawned: Array[String] = []
+	var spawned: Array[Dictionary] = []
 	var entries: Array = _wave.get("entries", [])
 	_timer -= dt
 
@@ -34,7 +34,7 @@ func tick(dt: float) -> Array[String]:
 			_active = false
 			break
 		var entry: Dictionary = entries[_entry_index]
-		spawned.append(str(entry["enemy_type"]))
+		spawned.append(entry)
 		_spawned_in_entry += 1
 
 		if _spawned_in_entry >= int(entry["count"]):

@@ -1,13 +1,10 @@
 class_name Bullet
 extends Node2D
 
-const TEXTURE_MAP: Dictionary = {
-	"rapid": "res://assets/textures/effects/bullet-rapid-placeholder.png",
-	"cannon": "res://assets/textures/effects/bullet-cannon-placeholder.png",
-	"frost": "res://assets/textures/effects/bullet-frost-placeholder.png",
-	"burst": "res://assets/textures/effects/bullet-rapid-placeholder.png",
-	"sniper": "res://assets/textures/effects/bullet-rapid-placeholder.png",
-	"mortar": "res://assets/textures/effects/bullet-cannon-placeholder.png",
+const TRAIL_STYLE := {
+	"rapid": &"streak", "burst": &"double", "frost": &"mist",
+	"artillery": &"smoke", "cannon": &"smoke", "mortar": &"double",
+	"sniper": &"beam", "space_carrier": &"double", "ufo": &"rings",
 }
 
 @onready var sprite: Sprite2D = $Sprite2D
@@ -28,6 +25,9 @@ var splash_slow: bool = false
 var chain_hits: int = 0
 var obstacle_mult: float = 1.0
 var tier_level: int = 1
+var _trail_style: StringName
+var _trail_color: Color
+var _body_size: float
 
 func setup(params: Dictionary) -> void:
 	position = params.get("position", Vector2.ZERO)
@@ -54,10 +54,35 @@ func setup(params: Dictionary) -> void:
 		ready.connect(_apply_visuals, CONNECT_ONE_SHOT)
 
 func _apply_visuals() -> void:
-	var tex_path: String = TEXTURE_MAP.get(source_tower_type, TEXTURE_MAP["rapid"])
-	if ResourceLoader.exists(tex_path):
-		sprite.texture = load(tex_path)
-	if sprite.texture != null and sprite.texture.get_size().x > 0.0:
-		var target_size := (16.0 if splash_radius > 0.0 else 11.0) + float(tier_level - 1) * 2.5
-		var s := target_size / sprite.texture.get_size().x
-		sprite.scale = Vector2(s, s)
+	sprite.texture = load("res://assets/textures/effects/projectiles/%s.png" % source_tower_type)
+	_trail_style = TRAIL_STYLE[source_tower_type]
+	_trail_color = ConfigService.get_tower_config(source_tower_type)["color"]
+	_body_size = (18.0 if splash_radius > 0.0 else 14.0) + (tier_level - 1) * 5.0
+	sprite.scale = Vector2.ONE * _body_size / sprite.texture.get_width()
+	queue_redraw()
+
+func _draw() -> void:
+	var tail := _body_size * 0.4
+	var length := 9.0 + (tier_level - 1) * 7.0
+	var tint := Color(_trail_color, 0.8)
+	match _trail_style:
+		&"smoke", &"mist":
+			for i in range(tier_level + 2):
+				var offset := float(i) * 4.0
+				var cloud := Color(tint, 0.65 - float(i) * 0.10)
+				draw_circle(Vector2(-tail - offset, sin(float(i) * 1.8) * 2.0), 2.1 + offset * 0.13, cloud, true, -1.0, true)
+		&"rings":
+			for i in range(tier_level):
+				draw_arc(Vector2(-tail - float(i) * 6.5, 0), 4.0 + i, PI * 0.5, PI * 1.5, 12, tint, 1.5, true)
+		&"double":
+			for y in [-3.0, 3.0]:
+				draw_line(Vector2(-tail, y), Vector2(-tail - length, y * 1.35), tint, 1.3 + tier_level * 0.45, true)
+		&"streak", &"beam":
+			var width := 2.0 + tier_level * (1.2 if _trail_style == &"beam" else 0.55)
+			draw_line(Vector2(-tail, 0), Vector2(-tail - length, 0), tint, width, true)
+			if tier_level >= 2:
+				draw_line(Vector2(-tail, 0), Vector2(-tail - length * 0.7, 0), Color("#fff0ca"), 1.5, true)
+	if tier_level == 3:
+		for y in [-5.5, 5.5]:
+			var center := Vector2(-tail - 6.0, y)
+			draw_colored_polygon(PackedVector2Array([center + Vector2(-6, 0), center + Vector2(0, -1.5), center + Vector2(3, 0), center + Vector2(0, 1.5)]), Color("#eac687"))

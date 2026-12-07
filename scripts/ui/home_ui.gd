@@ -1,19 +1,18 @@
 extends Control
 
-const CHAPTER_SHORT := ["山川险隘", "大河流域", "浩瀚大洋", "中国名城", "世界都市", "全球决战"]
-const CHAPTER_BG := [1, 8, 12, 18, 24, 30]
-# Winding coordinates across 1280x720 map canvas for the 5 nodes in a chapter
-const MAP_NODE_POSITIONS: Array[Vector2] = [
-	Vector2(190, 260),
-	Vector2(415, 450),
-	Vector2(650, 235),
-	Vector2(885, 460),
-	Vector2(1090, 270),
-]
+const CHAPTER_PREVIEWS := [1, 8, 12, 18, 24, 30]
+const MODULE_ICONS := {
+	"crit_lens": "res://assets/textures/ui/icon_crit.png",
+	"lucky_radar": "res://assets/textures/ui/icon_drop.png",
+	"overdrive_core": "res://assets/textures/ui/icon_overclock.png",
+}
 
 @onready var background: TextureRect = %Background
-@onready var home_map_canvas: HomeMapCanvas = %HomeMapCanvas
-@onready var map_nodes_layer: Control = %MapNodesLayer
+@onready var stage_row: HBoxContainer = %StageRow
+@onready var preview_title: Label = %PreviewTitle
+@onready var start_button: Button = %StartButton
+@onready var loadout_overlay: ColorRect = %LoadoutOverlay
+@onready var coins_label: Label = %CoinsLabel
 @onready var codex_button: Button = %CodexButton
 @onready var quests_button: Button = %QuestsButton
 @onready var audio_button: Button = %AudioButton
@@ -31,7 +30,6 @@ const MAP_NODE_POSITIONS: Array[Vector2] = [
 @onready var toast_label: Label = %ToastLabel
 
 @onready var codex_overlay: ColorRect = %CodexOverlay
-@onready var codex_card: PanelContainer = %CodexCard
 @onready var tab_towers: Button = %TabTowers
 @onready var tab_enemies: Button = %TabEnemies
 @onready var tab_guardians: Button = %TabGuardians
@@ -43,28 +41,29 @@ const MAP_NODE_POSITIONS: Array[Vector2] = [
 @onready var codex_title_label: Label = %CodexTitleLabel
 @onready var codex_action_button: Button = %CodexActionButton
 @onready var codex_desc_label: Label = %CodexDescLabel
-@onready var bar1_label: Label = %Bar1Label
-@onready var stat_bar1: ProgressBar = %StatBar1
-@onready var bar2_label: Label = %Bar2Label
-@onready var stat_bar2: ProgressBar = %StatBar2
 @onready var item_icon_row: HBoxContainer = %ItemIconRow
 
 @onready var quests_overlay: ColorRect = %QuestsOverlay
-@onready var quests_card: PanelContainer = %QuestsCard
-@onready var quests_title_label: Label = %QuestsTitleLabel
 @onready var close_quests_button: Button = %CloseQuestsButton
 @onready var quests_list: VBoxContainer = %QuestsList
 
-var _chapter_idx: int = 0 # 0..5 -> Chapters 1..6
+var _chapter_idx: int = 0
+var _preview_level: int = 1
+var _chapter_stages: Dictionary = {}
 var _codex_tab: String = "towers"
 var _codex_index: int = 0
 var _codex_tower_tier: int = 1
 var _toast_timer: float = 0.0
 
 func _ready() -> void:
-	var sel_lvl := clampi(int(SaveService.data.get("selected_level", 1)), 1, 30)
-	_chapter_idx = int((sel_lvl - 1) / 5)
+	_preview_level = int(SaveService.data.get("selected_level", 1))
+	if _preview_level == 101:
+		_preview_level = int(ConfigService.get_hidden_level()["bg_level_id"])
+	_chapter_idx = int(ConfigService.get_level_config(_preview_level)["chapter_id"]) - 1
 
+	%LoadoutButton.pressed.connect(func(): loadout_overlay.visible = true)
+	%CloseLoadoutButton.pressed.connect(func(): loadout_overlay.visible = false)
+	start_button.pressed.connect(func(): _launch_stage(_preview_level))
 	prev_chapter_button.pressed.connect(func(): _switch_chapter(-1))
 	next_chapter_button.pressed.connect(func(): _switch_chapter(1))
 	codex_button.pressed.connect(_open_codex)
@@ -84,25 +83,9 @@ func _ready() -> void:
 	tab_modules.pressed.connect(func(): _set_codex_tab("modules"))
 	tab_bases.pressed.connect(func(): _set_codex_tab("bases"))
 
-	var c_style := StyleBoxFlat.new()
-	c_style.bg_color = Color("#fff3dc")
-	c_style.border_color = Color("#b98961")
-	c_style.set_border_width_all(4)
-	c_style.set_corner_radius_all(22)
-	c_style.content_margin_left = 20
-	c_style.content_margin_right = 20
-	c_style.content_margin_top = 16
-	c_style.content_margin_bottom = 16
-	codex_card.add_theme_stylebox_override("panel", c_style)
-	quests_card.add_theme_stylebox_override("panel", c_style.duplicate())
-	quests_title_label.add_theme_color_override("font_color", Color(0.36, 0.20, 0.10))
-	codex_title_label.add_theme_color_override("font_color", Color(0.36, 0.20, 0.10))
-	codex_desc_label.add_theme_color_override("font_color", Color(0.45, 0.30, 0.18))
-	bar1_label.add_theme_color_override("font_color", Color(0.42, 0.24, 0.14))
-	bar2_label.add_theme_color_override("font_color", Color(0.42, 0.24, 0.14))
-
 	SaveService.stamina_changed.connect(_on_stamina_changed)
 	_refresh()
+	_refresh_chapter()
 
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
@@ -116,32 +99,25 @@ func _show_toast(msg: String) -> void:
 	_toast_timer = 2.6
 
 func _switch_chapter(delta: int) -> void:
-	_chapter_idx = posmod(_chapter_idx + delta, 6)
-	_refresh()
+	_chapter_idx = posmod(_chapter_idx + delta, ConfigService.get_chapters().size())
+	_preview_level = CHAPTER_PREVIEWS[_chapter_idx]
+	_refresh_chapter()
 
 func _refresh() -> void:
 	var levels := ConfigService.get_all_levels()
 	var total_stars := SaveService.get_total_stars()
 	var coins := int(SaveService.data.get("coins", 0))
 	var cmd_lvl := maxi(1, int(SaveService.data.get("commander_level", 1)))
-	summary_label.text = "★ %d/%d | Lv.%d | 💰 %d" % [total_stars, levels.size() * 3, cmd_lvl, coins]
+	summary_label.text = "★ %d/%d · Lv.%d" % [total_stars, levels.size() * 3, cmd_lvl]
+	coins_label.text = str(coins)
 	_on_stamina_changed(SaveService.get_stamina(), SaveService.MAX_STAMINA, SaveService.get_stamina_countdown_secs())
 	var claim_cnt := SaveService.get_claimable_quest_count()
 	quests_button.text = "任务 %d" % claim_cnt if claim_cnt > 0 else "任务"
-	quests_button.modulate = Color(1.0, 0.86, 0.38) if claim_cnt > 0 else Color.WHITE
-	audio_button.text = "音效" if SaveService.data.get("audio_enabled", true) else "静音"
-	chapter_title_label.text = "%d · %s" % [_chapter_idx + 1, CHAPTER_SHORT[_chapter_idx]]
-
-	var hid := ConfigService.get_hidden_level()
-	hidden_stage_button.text = "✨ %s (-%d⚡)" % [str(hid["name"]), SaveService.STAGE_ENTRY_COST]
-
-	var bg_lvl: int = CHAPTER_BG[_chapter_idx]
-	var bg_path := "res://assets/textures/backgrounds/level_%02d.png" % bg_lvl
-	if ResourceLoader.exists(bg_path):
-		background.texture = load(bg_path)
-
-	home_map_canvas.set_nodes(MAP_NODE_POSITIONS)
-	_rebuild_map_nodes()
+	quests_button.theme_type_variation = &"SelectedButton" if claim_cnt > 0 else &""
+	audio_button.text = "音效 · 开" if SaveService.data.get("audio_enabled", true) else "音效 · 关"
+	var hidden := ConfigService.get_hidden_level()
+	hidden_stage_button.text = "秘境 · %s · %d 体力" % [str(hidden["name"]), SaveService.STAGE_ENTRY_COST]
+	hidden_stage_button.tooltip_text = str(hidden["modifier"]["desc"])
 	_rebuild_guardian_bar()
 	_rebuild_module_bar()
 
@@ -153,91 +129,47 @@ func _on_stamina_changed(cur: int, max_val: int, secs: int) -> void:
 	else:
 		stamina_label.text = "%d/%d" % [cur, max_val]
 
-func _rebuild_map_nodes() -> void:
-	for child in map_nodes_layer.get_children():
-		child.queue_free()
-
-	var start_lvl := _chapter_idx * 5 + 1
-	var sel_lvl := int(SaveService.data.get("selected_level", 1))
-
-	for i in range(5):
-		var lvl_id := start_lvl + i
-		var level := ConfigService.get_level_config(lvl_id)
-		var progress := SaveService.get_level_progress(lvl_id)
+func _refresh_chapter() -> void:
+	var chapter: Dictionary = ConfigService.get_chapters()[_chapter_idx]
+	chapter_title_label.text = str(chapter["name"])
+	chapter_title_label.tooltip_text = str(chapter["description"])
+	_clear_children(stage_row)
+	_chapter_stages.clear()
+	for level_id: int in chapter["level_ids"]:
+		var level := ConfigService.get_level_config(level_id)
+		var progress := SaveService.get_level_progress(level_id)
 		var stars := int(progress.get("best_stars", 0))
-		var is_cleared: bool = progress.get("cleared", false)
-		var pos := MAP_NODE_POSITIONS[i]
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(0, 66)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.text = "%02d  %s\n%s%s" % [level_id, str(level["name"]), "★".repeat(stars), "☆".repeat(3 - stars)]
+		button.pressed.connect(_select_stage.bind(level_id))
+		stage_row.add_child(button)
+		_chapter_stages[level_id] = button
+	_select_stage(_preview_level)
 
-		var holder := Control.new()
-		holder.position = pos - Vector2(60, 60)
-		holder.custom_minimum_size = Vector2(120, 125)
-		map_nodes_layer.add_child(holder)
+func _select_stage(level_id: int) -> void:
+	_preview_level = level_id
+	var level := ConfigService.get_level_config(level_id)
+	var art := AtlasTexture.new()
+	art.atlas = load("res://assets/textures/backgrounds/level_%02d.png" % level_id)
+	# Battlefields leave the bottom half open for placement. Feature the skyline here.
+	art.region = Rect2(0, 0, art.atlas.get_width(), art.atlas.get_height() * 0.54)
+	art.filter_clip = true
+	background.texture = art
+	preview_title.text = "%02d  %s" % [level_id, str(level["name"])]
+	start_button.text = "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST
+	for id: int in _chapter_stages:
+		_chapter_stages[id].theme_type_variation = &"SelectedButton" if id == level_id else &""
 
-		# Floating unlocked alien icon above node
-		var unlock_enemy := ConfigService.get_unlock_enemy_for_level(lvl_id)
-		var e_tex_path: String = Enemy.TEXTURE_MAP.get(str(unlock_enemy["id"]), "")
-		if not e_tex_path.is_empty() and ResourceLoader.exists(e_tex_path):
-			var e_icon := TextureRect.new()
-			e_icon.position = Vector2(42, -14)
-			e_icon.custom_minimum_size = Vector2(36, 36)
-			e_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			e_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			e_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			e_icon.texture = load(e_tex_path)
-			holder.add_child(e_icon)
-
-		# Clay level marker with a lighter rim on the selected stage.
-		var node_btn := Button.new()
-		node_btn.position = Vector2(26, 26)
-		node_btn.custom_minimum_size = Vector2(68, 68)
-		var st := StyleBoxFlat.new()
-		st.set_corner_radius_all(34)
-		st.bg_color = Color("#ac6252") if lvl_id != sel_lvl else Color("#587749")
-		st.border_color = Color("#ffe9c3") if lvl_id != sel_lvl else Color("#ffdf90")
-		st.set_border_width_all(5)
-		st.shadow_color = Color(0.18, 0.08, 0.04, 0.45)
-		st.shadow_size = 5
-		st.shadow_offset = Vector2(0, 3)
-		node_btn.add_theme_stylebox_override("normal", st)
-		var st_hover := st.duplicate()
-		st_hover.bg_color = st.bg_color.lightened(0.15)
-		node_btn.add_theme_stylebox_override("hover", st_hover)
-		node_btn.add_theme_stylebox_override("pressed", st_hover)
-		node_btn.add_theme_color_override("font_color", Color.WHITE)
-		node_btn.add_theme_color_override("font_hover_color", Color.WHITE)
-		node_btn.add_theme_font_size_override("font_size", 22)
-		node_btn.text = "%d" % lvl_id
-		node_btn.pressed.connect(_on_node_clicked.bind(lvl_id))
-		holder.add_child(node_btn)
-
-		# Compact name pill + stars below node
-		var name_lbl := Label.new()
-		name_lbl.position = Vector2(-10, 96)
-		name_lbl.custom_minimum_size = Vector2(140, 20)
-		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_lbl.add_theme_font_size_override("font_size", 13)
-		name_lbl.add_theme_color_override("font_color", Color(1, 0.98, 0.90))
-		name_lbl.add_theme_color_override("font_outline_color", Color(0.24, 0.12, 0.06))
-		name_lbl.add_theme_constant_override("outline_size", 4)
-		name_lbl.text = str(level["name"])
-		holder.add_child(name_lbl)
-
-		if is_cleared:
-			var star_lbl := Label.new()
-			star_lbl.position = Vector2(10, 114)
-			star_lbl.custom_minimum_size = Vector2(100, 18)
-			star_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			star_lbl.add_theme_font_size_override("font_size", 14)
-			star_lbl.modulate = Color(1.0, 0.88, 0.28)
-			star_lbl.text = "★".repeat(stars) + "☆".repeat(3 - stars)
-			holder.add_child(star_lbl)
-
-func _on_node_clicked(lvl_id: int) -> void:
-	_launch_stage(lvl_id)
+func _clear_children(container: Container) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
 
 func _launch_stage(lvl_id: int) -> void:
 	if not SaveService.consume_stamina(SaveService.STAGE_ENTRY_COST):
-		_show_toast("体力不足（需要 %d⚡，每5分钟恢复+1，完成任务也可得体力）" % SaveService.STAGE_ENTRY_COST)
+		_show_toast("体力不足（需要 %d 点，每 5 分钟恢复 1 点）" % SaveService.STAGE_ENTRY_COST)
 		return
 	SaveService.data["selected_level"] = lvl_id
 	SaveService.save_data()
@@ -245,25 +177,26 @@ func _launch_stage(lvl_id: int) -> void:
 
 func _on_reroll_hidden_pressed() -> void:
 	ConfigService.roll_hidden_level()
-	_show_toast("🎲 已刷新隐藏奇遇：%s" % str(ConfigService.get_hidden_level()["name"]))
+	_show_toast("已刷新秘境 · %s" % str(ConfigService.get_hidden_level()["name"]))
 	_refresh()
 
 func _rebuild_guardian_bar() -> void:
-	for child in guardian_bar.get_children():
-		child.queue_free()
+	_clear_children(guardian_bar)
 	var sel_id := SaveService.get_selected_guardian()
 	for g in ConfigService.get_all_guardians():
 		var gid := str(g["id"])
 		var is_sel := (gid == sel_id)
 		var gbtn := Button.new()
-		gbtn.custom_minimum_size = Vector2(127, 44)
+		gbtn.custom_minimum_size = Vector2(127, 52)
+		gbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gbtn.expand_icon = true
+		gbtn.tooltip_text = str(g["role"])
 		gbtn.add_theme_constant_override("icon_max_width", 28)
 		var tpath := str(g.get("tex", ""))
 		if not tpath.is_empty() and ResourceLoader.exists(tpath):
 			gbtn.icon = load(tpath)
 		gbtn.text = str(g["name"])
-		gbtn.modulate = Color("#d7e6be") if is_sel else Color.WHITE
+		gbtn.theme_type_variation = &"SelectedButton" if is_sel else &""
 		gbtn.pressed.connect(func():
 			SaveService.set_selected_guardian(gid)
 			_show_toast("已选择保卫角色：%s（%s）" % [str(g["name"]), str(g["role"])])
@@ -272,34 +205,31 @@ func _rebuild_guardian_bar() -> void:
 		guardian_bar.add_child(gbtn)
 
 func _rebuild_module_bar() -> void:
-	for child in module_bar.get_children():
-		child.queue_free()
+	_clear_children(module_bar)
 	var unlocked_mods: Array = SaveService.data.get("unlocked_modules", ["crit_lens"])
 	var equipped_id := str(SaveService.data.get("equipped_module", "crit_lens"))
 	var coins := int(SaveService.data.get("coins", 0))
-	var mod_icons := {
-		"crit_lens": "res://assets/textures/ui/icon_crit.png",
-		"lucky_radar": "res://assets/textures/ui/icon_drop.png",
-		"overdrive_core": "res://assets/textures/ui/icon_overclock.png",
-	}
 	for mod in ConfigService.get_all_modules():
 		var mod_id := str(mod["id"])
 		var is_unlocked := mod_id in unlocked_mods
 		var is_equipped := (mod_id == equipped_id)
 		var cost := int(mod["cost"])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(152, 44)
+		btn.custom_minimum_size = Vector2(152, 52)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.expand_icon = true
-		var icon_path: String = mod_icons.get(mod_id, "")
+		btn.add_theme_constant_override("icon_max_width", 28)
+		btn.tooltip_text = str(mod["desc"])
+		var icon_path: String = MODULE_ICONS[mod_id]
 		if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
 			btn.icon = load(icon_path)
 		if is_equipped:
-			btn.text = "✓ %s" % str(mod["name"])
-			btn.modulate = Color(0.75, 1.0, 0.78)
+			btn.text = str(mod["name"])
+			btn.theme_type_variation = &"SelectedButton"
 		elif is_unlocked:
 			btn.text = str(mod["name"])
 		else:
-			btn.text = "🔒 %d" % cost
+			btn.text = "%s · %d 金币" % [str(mod["name"]), cost]
 			btn.disabled = coins < cost
 		btn.pressed.connect(_on_module_pressed.bind(mod_id))
 		module_bar.add_child(btn)
@@ -326,43 +256,38 @@ func _open_codex() -> void:
 func _set_codex_tab(tab_name: String) -> void:
 	_codex_tab = tab_name
 	_codex_index = 0
-	tab_towers.modulate = Color(1.0, 0.88, 0.45) if tab_name == "towers" else Color.WHITE
-	tab_enemies.modulate = Color(1.0, 0.88, 0.45) if tab_name == "enemies" else Color.WHITE
-	tab_guardians.modulate = Color(1.0, 0.88, 0.45) if tab_name == "guardians" else Color.WHITE
-	tab_items.modulate = Color(1.0, 0.88, 0.45) if tab_name == "items" else Color.WHITE
-	tab_modules.modulate = Color(1.0, 0.88, 0.45) if tab_name == "modules" else Color.WHITE
-	tab_bases.modulate = Color(1.0, 0.88, 0.45) if tab_name == "bases" else Color.WHITE
+	tab_towers.theme_type_variation = &"SelectedButton" if tab_name == "towers" else &""
+	tab_enemies.theme_type_variation = &"SelectedButton" if tab_name == "enemies" else &""
+	tab_guardians.theme_type_variation = &"SelectedButton" if tab_name == "guardians" else &""
+	tab_items.theme_type_variation = &"SelectedButton" if tab_name == "items" else &""
+	tab_modules.theme_type_variation = &"SelectedButton" if tab_name == "modules" else &""
+	tab_bases.theme_type_variation = &"SelectedButton" if tab_name == "bases" else &""
 	_render_codex()
 
 func _render_codex() -> void:
-	for child in item_icon_row.get_children():
-		child.queue_free()
+	_clear_children(item_icon_row)
 	codex_action_button.visible = false
 
 	var items: Array[Dictionary] = []
 	match _codex_tab:
 		"towers":
-			for tid in ["rapid", "burst", "frost", "cannon", "sniper", "mortar"]:
+			for tid in ConfigService.TOWER_UNLOCK_LEVELS:
 				var cfg := ConfigService.get_tower_config(tid)
 				var tier_desc := ConfigService.get_tower_tier_summary(tid, _codex_tower_tier)
 				items.append({
 					"id": tid,
 					"name": "%s · %d级形态" % [str(cfg["name"]), _codex_tower_tier],
-					"desc": "造价 %dg | 暴击 %d%% | 射程 %.0f\n%s" % [int(cfg["cost"]), roundi(float(cfg.get("crit_chance", 0.1)) * 100.0), float(cfg["range"]), tier_desc],
+					"desc": "第 %d 关起可建造 · 造价 %d 金币\n%s" % [ConfigService.TOWER_UNLOCK_LEVELS[tid], int(cfg["cost"]), tier_desc],
 					"tex": Tower.get_tier_texture_path(tid, _codex_tower_tier),
-					"b1_lbl": "伤害", "b1": clampf((float(cfg["damage"]) * (1.0 + (_codex_tower_tier - 1) * 0.4)) / 145.0 * 100.0, 12.0, 100.0),
-					"b2_lbl": "射速", "b2": clampf((1.6 - float(cfg["fire_interval"])) / 1.4 * 100.0 + (_codex_tower_tier - 1) * 10.0, 15.0, 100.0),
 					"tint": Color.WHITE,
 				})
 		"enemies":
-			for eid in ["normal", "fast", "shield", "heavy", "split", "healer", "berserker", "stealth", "boss"]:
+			for eid in ConfigService.ENEMY_UNLOCK_LEVELS:
 				var cfg := ConfigService.get_enemy_config(eid)
 				items.append({
 					"name": str(cfg["name"]),
-					"desc": "突破扣体 %d♥ | 赏金 +%d | 击败概率掉落金币/道具/体力" % [int(cfg["life_damage"]), int(cfg["reward_bonus"])],
+					"desc": "第 %d 关起出场 · 突破扣 %d 点生命\n血量系数 ×%.2f · 移速系数 ×%.2f" % [ConfigService.ENEMY_UNLOCK_LEVELS[eid], int(cfg["life_damage"]), float(cfg["hp_factor"]), float(cfg["speed_factor"])],
 					"tex": Enemy.TEXTURE_MAP.get(eid, ""),
-					"b1_lbl": "血量", "b1": clampf(float(cfg["hp_factor"]) / 4.8 * 100.0, 15.0, 100.0),
-					"b2_lbl": "移速", "b2": clampf(float(cfg["speed_factor"]) / 1.6 * 100.0, 20.0, 100.0),
 					"tint": Color.WHITE,
 				})
 		"guardians":
@@ -374,8 +299,6 @@ func _render_codex() -> void:
 					"name": "%s · %s" % [str(g["name"]), str(g["role"])],
 					"desc": str(g["desc"]),
 					"tex": str(g["tex"]),
-					"b1_lbl": "防线体力", "b1": clampf((15.0 + float(g["lives_bonus"])) / 28.0 * 100.0, 25.0, 100.0),
-					"b2_lbl": "护盾/火力", "b2": clampf((float(g["base_shield"]) * 6.0 + (float(g["damage_mult"]) - 1.0) * 350.0), 20.0, 100.0),
 					"tint": Color.WHITE,
 					"is_selected": (gid == sel_gid),
 				})
@@ -387,27 +310,20 @@ func _render_codex() -> void:
 					"name": "%s [%s] (持有 ×%d)" % [str(it["name"]), str(it["hotkey"]), cnt],
 					"desc": str(it["desc"]),
 					"tex": str(it["tex"]),
-					"b1_lbl": "库存", "b1": clampf(float(cnt) / 10.0 * 100.0, 10.0, 100.0),
-					"b2_lbl": "战术价值", "b2": 88.0,
 					"tint": Color.WHITE,
 				})
 			items.append({
-				"name": "地图障碍道具（大树 / 岩石 / 晶矿 / 灌木 / 油桶 / 物资箱）",
-				"desc": "点击地图障碍可标记集火：摧毁掉落金币、体力与道具，清空后可解锁大量宝贵建塔空位！",
+				"name": "可清除障碍",
+				"desc": "点击石头、花丛或树木等障碍来标记集火。清除后可在空地建塔，并有机会获得补给。",
 				"tex": "res://assets/textures/map/obstacle_crate.png",
-				"b1_lbl": "金币爆率", "b1": 92.0,
-				"b2_lbl": "额外惊喜", "b2": 95.0,
 				"tint": Color.WHITE,
 			})
 		"modules":
-			var m_icons := {"crit_lens": "res://assets/textures/ui/icon_crit.png", "lucky_radar": "res://assets/textures/ui/icon_drop.png", "overdrive_core": "res://assets/textures/ui/icon_overclock.png"}
 			for mod in ConfigService.get_all_modules():
 				items.append({
 					"name": str(mod["name"]),
 					"desc": str(mod["desc"]),
-					"tex": m_icons.get(str(mod["id"]), ""),
-					"b1_lbl": "暴击加成", "b1": clampf(float(mod["crit_bonus"]) / 0.15 * 100.0, 20.0, 100.0),
-					"b2_lbl": "爆率加成", "b2": clampf(float(mod["drop_bonus"]) / 0.20 * 100.0, 10.0, 100.0),
+					"tex": MODULE_ICONS[str(mod["id"])],
 					"tint": Color.WHITE,
 				})
 		"bases":
@@ -417,8 +333,6 @@ func _render_codex() -> void:
 					"name": str(b["name"]),
 					"desc": "第 %d 关起解锁 | 伤害 %.0f%% | 射程 %.0f%%" % [i, float(b["dmg_mult"]) * 100.0, float(b["range_mult"]) * 100.0],
 					"tex": "res://assets/textures/towers/tower-base-placeholder.png",
-					"b1_lbl": "威力", "b1": clampf((float(b["dmg_mult"]) - 0.9) / 0.35 * 100.0, 20.0, 100.0),
-					"b2_lbl": "暴击", "b2": clampf((float(b["crit_bonus"]) + 0.02) / 0.15 * 100.0, 15.0, 100.0),
 					"tint": b.get("color", Color.WHITE),
 				})
 
@@ -428,18 +342,13 @@ func _render_codex() -> void:
 	var cur := items[_codex_index]
 	codex_title_label.text = str(cur["name"])
 	codex_desc_label.text = str(cur["desc"])
-	bar1_label.text = str(cur["b1_lbl"])
-	stat_bar1.value = float(cur["b1"])
-	bar2_label.text = str(cur["b2_lbl"])
-	stat_bar2.value = float(cur["b2"])
 	var tex_path := str(cur["tex"])
-	if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
-		showcase_icon.texture = load(tex_path)
-		showcase_icon.modulate = cur["tint"]
+	showcase_icon.texture = load(tex_path)
+	showcase_icon.modulate = cur["tint"]
 	if _codex_tab == "towers":
 		codex_action_button.visible = true
 		codex_action_button.disabled = false
-		codex_action_button.text = "进化外观: Lv.%d → 下一级" % _codex_tower_tier
+		codex_action_button.text = "查看 %d 级外观" % (_codex_tower_tier % Tower.MAX_LEVEL + 1)
 		for conn in codex_action_button.pressed.get_connections():
 			codex_action_button.pressed.disconnect(conn["callable"])
 		codex_action_button.pressed.connect(func():
@@ -450,7 +359,7 @@ func _render_codex() -> void:
 		var g_id := str(cur.get("id", "earth"))
 		var is_cur: bool = bool(cur.get("is_selected", false))
 		codex_action_button.visible = true
-		codex_action_button.text = "✓ 当前出战" if is_cur else "选择出战"
+		codex_action_button.text = "当前出战" if is_cur else "选择出战"
 		codex_action_button.disabled = is_cur
 		for conn in codex_action_button.pressed.get_connections():
 			codex_action_button.pressed.disconnect(conn["callable"])
@@ -468,7 +377,9 @@ func _render_codex() -> void:
 		var ipath := str(item["tex"])
 		if not ipath.is_empty() and ResourceLoader.exists(ipath):
 			ibtn.icon = load(ipath)
-		ibtn.modulate = Color(1.0, 0.92, 0.45) if idx == _codex_index else item["tint"]
+		ibtn.theme_type_variation = &"SelectedButton" if idx == _codex_index else &""
+		ibtn.add_theme_color_override("icon_normal_color", item["tint"])
+		ibtn.tooltip_text = str(item["name"])
 		ibtn.pressed.connect(func():
 			_codex_index = idx
 			_render_codex()
@@ -480,22 +391,12 @@ func _open_quests() -> void:
 	_render_quests()
 
 func _render_quests() -> void:
-	for child in quests_list.get_children():
-		child.queue_free()
+	_clear_children(quests_list)
 	for q in ConfigService.get_quests():
 		var qid := str(q["id"])
 		var st := SaveService.get_quest_status(q)
 		var row := PanelContainer.new()
-		var rstyle := StyleBoxFlat.new()
-		rstyle.bg_color = Color(0.96, 0.90, 0.76, 1.0)
-		rstyle.border_color = Color(0.72, 0.50, 0.24, 1.0)
-		rstyle.set_border_width_all(2)
-		rstyle.set_corner_radius_all(12)
-		rstyle.content_margin_left = 12
-		rstyle.content_margin_right = 12
-		rstyle.content_margin_top = 8
-		rstyle.content_margin_bottom = 8
-		row.add_theme_stylebox_override("panel", rstyle)
+		row.theme_type_variation = &"InsetPanel"
 
 		var hbox := HBoxContainer.new()
 		hbox.add_theme_constant_override("separation", 12)
@@ -506,21 +407,21 @@ func _render_quests() -> void:
 		hbox.add_child(info)
 
 		var t_lbl := Label.new()
-		t_lbl.add_theme_color_override("font_color", Color(0.32, 0.18, 0.10))
+		t_lbl.theme_type_variation = &"PaperLabel"
 		t_lbl.add_theme_font_size_override("font_size", 16)
 		t_lbl.text = "%s (%d/%d)" % [str(q["name"]), int(st["current"]), int(st["target"])]
 		info.add_child(t_lbl)
 
 		var reward_parts: Array[String] = []
 		if int(q.get("reward_stamina", 0)) > 0:
-			reward_parts.append("⚡+%d体力" % int(q["reward_stamina"]))
+			reward_parts.append("体力 +%d" % int(q["reward_stamina"]))
 		if int(q.get("reward_coins", 0)) > 0:
-			reward_parts.append("💰+%d" % int(q["reward_coins"]))
+			reward_parts.append("金币 +%d" % int(q["reward_coins"]))
 		var ritems: Dictionary = q.get("reward_items", {})
 		for ik in ritems.keys():
 			reward_parts.append("%s×%d" % [str(ConfigService.get_battle_item_config(str(ik))["name"]), int(ritems[ik])])
 		var d_lbl := Label.new()
-		d_lbl.add_theme_color_override("font_color", Color(0.45, 0.28, 0.16))
+		d_lbl.theme_type_variation = &"MutedLabel"
 		d_lbl.add_theme_font_size_override("font_size", 12)
 		d_lbl.text = "%s  |  奖励: %s" % [str(q["desc"]), " ".join(reward_parts)]
 		info.add_child(d_lbl)
@@ -528,15 +429,15 @@ func _render_quests() -> void:
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(110, 38)
 		if bool(st["claimed"]):
-			btn.text = "✓ 已完成"
+			btn.text = "已领取"
 			btn.disabled = true
 		elif bool(st["ready"]):
 			btn.text = "领取奖励"
-			btn.modulate = Color(1.0, 0.88, 0.35)
+			btn.theme_type_variation = &"ActionButton"
 			btn.pressed.connect(func():
 				var claimed_q := SaveService.claim_quest_reward(qid)
 				if not claimed_q.is_empty():
-					_show_toast("🎁 任务完成！获得 %s" % " ".join(reward_parts))
+					_show_toast("已领取 %s" % " ".join(reward_parts))
 				_render_quests()
 				_refresh()
 			)
@@ -548,7 +449,9 @@ func _render_quests() -> void:
 
 func _on_quick_start_pressed() -> void:
 	var rec_id := SaveService.get_recommended_level_id(ConfigService.get_all_levels())
-	_launch_stage(rec_id)
+	_preview_level = rec_id
+	_chapter_idx = int(ConfigService.get_level_config(rec_id)["chapter_id"]) - 1
+	_refresh_chapter()
 
 func _on_audio_pressed() -> void:
 	SaveService.data["audio_enabled"] = not SaveService.data.get("audio_enabled", true)
@@ -558,4 +461,6 @@ func _on_audio_pressed() -> void:
 func _on_reset_pressed() -> void:
 	SaveService.reset_save()
 	_chapter_idx = 0
+	_preview_level = 1
 	_refresh()
+	_refresh_chapter()

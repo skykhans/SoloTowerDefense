@@ -40,9 +40,13 @@ func _fire_bullets(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> vo
 				var target: Enemy = targets[t_idx]
 				var bullet: Bullet = BULLET_SCENE.instantiate()
 				bullet_layer.add_child(bullet)
-				var spread_off := Vector2((float(t_idx) - float(targets.size() - 1) * 0.5) * 6.0, 0.0)
+				var aim := target.position - tower.position
+				var dir := aim.normalized()
+				var spread := (float(t_idx) - float(targets.size() - 1) * 0.5) * 6.0
+				var launch := _get_launch_position(tower, aim)
+				bullet.rotation = dir.angle()
 				bullet.setup({
-					"position": tower.position + spread_off,
+					"position": launch + dir.orthogonal() * spread,
 					"target": target,
 					"speed": tower.projectile_speed,
 					"damage": tower.damage,
@@ -60,7 +64,7 @@ func _fire_bullets(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> vo
 				})
 				bullets.append(bullet)
 			tower.mark_fired(targets[0].global_position)
-			_spawn_muzzle_flash(tower.position, (targets[0].position - tower.position).normalized(), tower.tower_type)
+			_spawn_muzzle_flash(_get_launch_position(tower, targets[0].position - tower.position), tower)
 			continue
 
 		if build_spot_manager != null:
@@ -70,8 +74,11 @@ func _fire_bullets(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> vo
 				if tower.position.distance_squared_to(obs_pos) <= tower.attack_range * tower.attack_range:
 					var bullet: Bullet = BULLET_SCENE.instantiate()
 					bullet_layer.add_child(bullet)
+					var aim := obs_pos - tower.position
+					var launch := _get_launch_position(tower, aim)
+					bullet.rotation = aim.angle()
 					bullet.setup({
-						"position": tower.position,
+						"position": launch,
 						"obstacle_pos": obs_pos,
 						"is_obstacle_shot": true,
 						"speed": tower.projectile_speed,
@@ -82,6 +89,7 @@ func _fire_bullets(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> vo
 					})
 					bullets.append(bullet)
 					tower.mark_fired(tower.get_parent().to_global(obs_pos) if tower.get_parent() != null else obs_pos)
+					_spawn_muzzle_flash(launch, tower)
 
 func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 	for i in range(bullets.size() - 1, -1, -1):
@@ -94,7 +102,8 @@ func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 			var dist_obs := diff_obs.length()
 			var step_obs := bullet.speed * dt
 			if dist_obs <= step_obs:
-				_spawn_hit_effect(bullet.obstacle_pos)
+				var cfg := ConfigService.get_tower_config(bullet.source_tower_type)
+				_spawn_hit_effect(bullet.obstacle_pos, cfg["color"], 14.0 + bullet.tier_level * 5.0)
 				AudioManager.play_sfx("hit")
 				obstacle_hit.emit(bullet.obstacle_pos, float(bullet.damage) * bullet.obstacle_mult)
 				bullet.queue_free()
@@ -119,15 +128,16 @@ func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 			var final_dmg := bullet.damage
 			var is_crit := randf() < minf(0.85, bullet.crit_chance + bonus_crit_chance)
 			if is_crit:
-				final_dmg = roundi(float(bullet.damage) * bullet.crit_multiplier)
-				crit_landed.emit(target.position, final_dmg)
-			if target.shield_hp > 0.0 and bullet.shield_mult > 1.0:
-				target.apply_damage(roundi(float(final_dmg) * bullet.shield_mult))
-			else:
-				target.apply_damage(final_dmg)
+				final_dmg = roundi(float(final_dmg) * bullet.crit_multiplier)
+			var impact_damage := final_dmg
+			if target.shield_hp > 0.0:
+				impact_damage = roundi(float(final_dmg) * bullet.shield_mult)
+			target.apply_damage(impact_damage)
 			var cfg := ConfigService.get_tower_config(bullet.source_tower_type)
-			var fx_col: Color = Color(1.0, 0.88, 0.25) if is_crit else cfg.get("color", Color(1.0, 0.85, 0.45))
-			_spawn_hit_effect(target.position, fx_col, maxf(24.0 if is_crit else 18.0, bullet.splash_radius))
+			_spawn_hit_effect(target.position, cfg["color"], maxf(14.0 + bullet.tier_level * 5.0, bullet.splash_radius))
+			if is_crit:
+				crit_landed.emit(target.position, impact_damage)
+				_spawn_critical_flash(target.position, bullet.tier_level)
 			AudioManager.play_sfx("hit")
 			if bullet.slow_factor < 1.0:
 				target.apply_slow(bullet.slow_factor, bullet.slow_duration)
@@ -194,11 +204,11 @@ func _apply_chain_laser(primary: Enemy, enemies: Array[Enemy], max_bounces: int,
 		if best == null:
 			break
 		best.apply_damage(chain_dmg)
-		_spawn_hit_effect(best.position, Color(0.88, 0.52, 1.0), 22.0)
+		_spawn_hit_effect(best.position, Color("#b69ab6"), 23.0)
 		hit_list.append(best)
 		last_pos = best.position
 
-func _spawn_hit_effect(pos: Vector2, color: Color = Color(1.0, 0.85, 0.45), ring_radius: float = 18.0) -> void:
+func _spawn_hit_effect(pos: Vector2, color: Color, ring_radius: float) -> void:
 	if effect_layer == null:
 		return
 	var fx: HitEffect = HIT_EFFECT_SCENE.instantiate()
@@ -206,11 +216,23 @@ func _spawn_hit_effect(pos: Vector2, color: Color = Color(1.0, 0.85, 0.45), ring
 	effect_layer.add_child(fx)
 	fx.setup(color, ring_radius)
 
-func _spawn_muzzle_flash(tower_pos: Vector2, dir: Vector2, tower_type: String) -> void:
-	if effect_layer == null:
+func _get_launch_position(tower: Tower, aim: Vector2) -> Vector2:
+	var offset := 0.0 if tower.tower_type == "ufo" else 17.0 + tower.level * 3.0
+	return tower.position + aim.limit_length(minf(offset, aim.length() * 0.5))
+
+func _spawn_muzzle_flash(launch: Vector2, tower: Tower) -> void:
+	if effect_layer == null or not bool(SaveService.data.get("vfx_enabled", true)):
 		return
-	var cfg := ConfigService.get_tower_config(tower_type)
+	var cfg := ConfigService.get_tower_config(tower.tower_type)
 	var vfx := VfxBurst.new()
-	vfx.position = tower_pos + dir * 20.0
-	vfx.setup(cfg.get("color", Color(1.0, 0.9, 0.5)), 12.0, 4, 0.12)
+	vfx.position = launch
+	vfx.setup(cfg["color"], 9.0 + tower.level * 3.0, tower.level + 2, 0.12)
+	effect_layer.add_child(vfx)
+
+func _spawn_critical_flash(pos: Vector2, tier: int) -> void:
+	if effect_layer == null or not bool(SaveService.data.get("vfx_enabled", true)):
+		return
+	var vfx := VfxBurst.new()
+	vfx.position = pos
+	vfx.setup(Color("#e4a94f"), 28.0 + tier * 5.0, 9, 0.38, true)
 	effect_layer.add_child(vfx)

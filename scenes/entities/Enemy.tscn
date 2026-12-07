@@ -1,10 +1,16 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_enemy"]
 [ext_resource type="Texture2D" path="res://assets/textures/enemies/enemy-normal-placeholder.png" id="2_tex"]
+
+[ext_resource type="Shader" path="res://assets/shaders/animal_stride.gdshader" id="3_stride"]
+
+[sub_resource type="ShaderMaterial" id="StrideMaterial"]
+shader = ExtResource("3_stride")
 
 [node name="Enemy" type="Node2D"]
 script = ExtResource("1_enemy")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
+material = SubResource("StrideMaterial")
 texture = ExtResource("2_tex")

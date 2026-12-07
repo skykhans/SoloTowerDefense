@@ -1,11 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/home_ui.gd" id="1_home"]
 [ext_resource type="Theme" path="res://assets/themes/tactical_theme.tres" id="2_theme"]
-[ext_resource type="Texture2D" path="res://assets/textures/backgrounds/level_01.png" id="3_bg"]
 [ext_resource type="Texture2D" path="res://assets/textures/icon.png" id="4_logo"]
-[ext_resource type="Script" path="res://scripts/ui/home_map_canvas.gd" id="5_canvas"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_stamina.png" id="6_stamina"]
+
+[ext_resource type="Texture2D" path="res://assets/textures/ui/icon_gold.png" id="7_gold"]
 
 [node name="HomeScene" type="Control"]
 layout_mode = 3
@@ -17,20 +17,7 @@ grow_vertical = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_home")
 
-[node name="Background" type="TextureRect" parent="."]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-texture = ExtResource("3_bg")
-expand_mode = 1
-stretch_mode = 6
-
-[node name="HomeMapCanvas" type="Control" parent="."]
-unique_name_in_owner = true
+[node name="Paper" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -38,220 +25,318 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-script = ExtResource("5_canvas")
+color = Color(0.944, 0.891, 0.779, 1)
 
-[node name="MapNodesLayer" type="Control" parent="."]
-unique_name_in_owner = true
+[node name="Page" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
+offset_left = 28.0
+offset_top = 14.0
+offset_right = -28.0
+offset_bottom = -18.0
 
-[node name="TopLeftBar" type="PanelContainer" parent="."]
-layout_mode = 1
-offset_left = 16.0
-offset_top = 12.0
-offset_right = 380.0
-offset_bottom = 66.0
-
-[node name="HBox" type="HBoxContainer" parent="TopLeftBar"]
+[node name="Column" type="VBoxContainer" parent="Page"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 
-[node name="LogoIcon" type="TextureRect" parent="TopLeftBar/HBox"]
-custom_minimum_size = Vector2(36, 36)
+[node name="Header" type="HBoxContainer" parent="Page/Column"]
+layout_mode = 2
+theme_override_constants/separation = 10
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Logo" type="TextureRect" parent="Page/Column/Header"]
+custom_minimum_size = Vector2(42, 42)
 layout_mode = 2
 texture = ExtResource("4_logo")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CodexButton" type="Button" parent="TopLeftBar/HBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(54, 38)
+[node name="GameTitle" type="Label" parent="Page/Column/Header"]
 layout_mode = 2
-text = "图鉴"
+theme_type_variation = &"PaperLabel"
+theme_override_font_sizes/font_size = 25
+text = "保卫地球"
 
-[node name="QuestsButton" type="Button" parent="TopLeftBar/HBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(62, 38)
-layout_mode = 2
-text = "任务"
-
-[node name="AudioButton" type="Button" parent="TopLeftBar/HBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(46, 38)
-layout_mode = 2
-text = "音效"
-
-[node name="ResetButton" type="Button" parent="TopLeftBar/HBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(46, 38)
-layout_mode = 2
-text = "重置"
-
-[node name="QuickStartButton" type="Button" parent="TopLeftBar/HBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(52, 38)
-layout_mode = 2
-text = "开战"
-
-[node name="ChapterPill" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -240.0
-offset_top = 12.0
-offset_right = 80.0
-offset_bottom = 66.0
-grow_horizontal = 2
-
-[node name="HBox" type="HBoxContainer" parent="ChapterPill"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="PrevChapterButton" type="Button" parent="ChapterPill/HBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(42, 38)
-layout_mode = 2
-text = "◀"
-
-[node name="ChapterTitleLabel" type="Label" parent="ChapterPill/HBox"]
-unique_name_in_owner = true
+[node name="Spacer" type="Control" parent="Page/Column/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
-theme_override_font_sizes/font_size = 18
-text = "山川险隘"
-horizontal_alignment = 1
-vertical_alignment = 1
+mouse_filter = 2
 
-[node name="NextChapterButton" type="Button" parent="ChapterPill/HBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(42, 38)
-layout_mode = 2
-text = "▶"
-
-[node name="TopRightPill" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -542.0
-offset_top = 12.0
-offset_right = -132.0
-offset_bottom = 66.0
-grow_horizontal = 0
-
-[node name="HBox" type="HBoxContainer" parent="TopRightPill"]
-layout_mode = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="StaminaIcon" type="TextureRect" parent="TopRightPill/HBox"]
-custom_minimum_size = Vector2(24, 24)
+[node name="StaminaIcon" type="TextureRect" parent="Page/Column/Header"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
 texture = ExtResource("6_stamina")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="StaminaLabel" type="Label" parent="TopRightPill/HBox"]
-unique_name_in_owner = true
+[node name="StaminaLabel" type="Label" parent="Page/Column/Header"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.54, 1, 0.7, 1)
+theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 15
 text = "100/100"
-vertical_alignment = 1
-
-[node name="SummaryLabel" type="Label" parent="TopRightPill/HBox"]
 unique_name_in_owner = true
+
+[node name="GoldIcon" type="TextureRect" parent="Page/Column/Header"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.9, 0.44, 1)
+texture = ExtResource("7_gold")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinsLabel" type="Label" parent="Page/Column/Header"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 15
-text = "★ 0/90 | Lv.1 | 💰 0"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="HiddenPortalBar" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -356.0
-offset_top = 74.0
-offset_right = -16.0
-offset_bottom = 124.0
-grow_horizontal = 0
-
-[node name="HBox" type="HBoxContainer" parent="HiddenPortalBar"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="HiddenStageButton" type="Button" parent="HiddenPortalBar/HBox"]
+text = "0"
 unique_name_in_owner = true
+
+[node name="SummaryLabel" type="Label" parent="Page/Column/Header"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 15
+text = "★ 0/90 · Lv.1"
+unique_name_in_owner = true
+
+[node name="CodexButton" type="Button" parent="Page/Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 38)
+layout_mode = 2
+text = "图鉴"
+
+[node name="QuestsButton" type="Button" parent="Page/Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 38)
+layout_mode = 2
+text = "任务"
+
+[node name="LoadoutButton" type="Button" parent="Page/Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 38)
+layout_mode = 2
+text = "出战配置"
+
+[node name="WindowSpace" type="Control" parent="Page/Column/Header"]
+custom_minimum_size = Vector2(106, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Preview" type="VBoxContainer" parent="Page/Column"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="Artwork" type="Control" parent="Page/Column/Preview"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Background" type="TextureRect" parent="Page/Column/Preview/Artwork"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+unique_name_in_owner = true
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Frame" type="Panel" parent="Page/Column/Preview/Artwork"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"ArtworkFrame"
+mouse_filter = 2
+
+[node name="Caption" type="PanelContainer" parent="Page/Column/Preview"]
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="Page/Column/Preview/Caption"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="PreviewTitle" type="Label" parent="Page/Column/Preview/Caption/Row"]
+layout_mode = 2
+theme_type_variation = &"Label"
+theme_override_font_sizes/font_size = 23
+text = ""
+unique_name_in_owner = true
+size_flags_horizontal = 3
+
+[node name="StartButton" type="Button" parent="Page/Column/Preview/Caption/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(166, 44)
+layout_mode = 2
+text = "开始挑战"
+theme_type_variation = &"ActionButton"
+
+[node name="Chapter" type="HBoxContainer" parent="Page/Column"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PrevChapterButton" type="Button" parent="Page/Column/Chapter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 38)
+layout_mode = 2
+text = "‹"
+tooltip_text = "上一章"
+
+[node name="ChapterTitleLabel" type="Label" parent="Page/Column/Chapter"]
+layout_mode = 2
+theme_type_variation = &"PaperLabel"
+theme_override_font_sizes/font_size = 19
+text = "山川险隘"
+unique_name_in_owner = true
+custom_minimum_size = Vector2(202, 0)
+horizontal_alignment = 1
+
+[node name="NextChapterButton" type="Button" parent="Page/Column/Chapter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 38)
+layout_mode = 2
+text = "›"
+tooltip_text = "下一章"
+
+[node name="Spacer" type="Control" parent="Page/Column/Chapter"]
 layout_mode = 2
 size_flags_horizontal = 3
-modulate = Color(0.92, 0.84, 1, 1)
-text = "✨ 随机隐藏关 (-5⚡)"
+mouse_filter = 2
 
-[node name="RerollHiddenButton" type="Button" parent="HiddenPortalBar/HBox"]
+[node name="QuickStartButton" type="Button" parent="Page/Column/Chapter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 34)
+custom_minimum_size = Vector2(104, 38)
 layout_mode = 2
-text = "🎲"
+text = "推荐关卡"
 
-[node name="BottomDock" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -560.0
-offset_top = -76.0
-offset_right = 560.0
-offset_bottom = -10.0
-grow_horizontal = 2
-grow_vertical = 0
-
-[node name="DockHBox" type="HBoxContainer" parent="BottomDock"]
+[node name="StageRow" type="HBoxContainer" parent="Page/Column"]
 layout_mode = 2
-theme_override_constants/separation = 14
-alignment = 1
-
-[node name="GuardianBar" type="HBoxContainer" parent="BottomDock/DockHBox"]
+theme_override_constants/separation = 10
 unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 6
-alignment = 1
 
-[node name="ModuleBar" type="HBoxContainer" parent="BottomDock/DockHBox"]
-unique_name_in_owner = true
+[node name="Footer" type="HBoxContainer" parent="Page/Column"]
 layout_mode = 2
 theme_override_constants/separation = 8
-alignment = 1
 
-[node name="ToastLabel" type="Label" parent="."]
+[node name="ToastLabel" type="Label" parent="Page/Column/Footer"]
+layout_mode = 2
+theme_type_variation = &"WarningLabel"
+theme_override_font_sizes/font_size = 14
+text = ""
+unique_name_in_owner = true
+size_flags_horizontal = 3
+
+[node name="HiddenStageButton" type="Button" parent="Page/Column/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+text = "秘境"
+theme_type_variation = &"SmallButton"
+
+[node name="RerollHiddenButton" type="Button" parent="Page/Column/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(62, 34)
+layout_mode = 2
+text = "刷新"
+tooltip_text = "刷新秘境"
+theme_type_variation = &"SmallButton"
+
+[node name="LoadoutOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 unique_name_in_owner = true
 visible = false
+color = Color(0.18, 0.14, 0.10, 0.58)
+
+[node name="Center" type="CenterContainer" parent="LoadoutOverlay"]
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -220.0
-offset_top = 74.0
-offset_right = 220.0
-offset_bottom = 104.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.45, 1)
-theme_override_colors/font_outline_color = Color(0.22, 0.1, 0.04, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 16
-text = ""
-horizontal_alignment = 1
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="LoadoutOverlay/Center"]
+custom_minimum_size = Vector2(650, 0)
+layout_mode = 2
+theme_type_variation = &"PaperPanel"
+
+[node name="Column" type="VBoxContainer" parent="LoadoutOverlay/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="LoadoutOverlay/Center/Card/Column"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="LoadoutOverlay/Center/Card/Column/Header"]
+layout_mode = 2
+theme_type_variation = &"PaperLabel"
+theme_override_font_sizes/font_size = 22
+text = "出战配置"
+size_flags_horizontal = 3
+
+[node name="CloseLoadoutButton" type="Button" parent="LoadoutOverlay/Center/Card/Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 38)
+layout_mode = 2
+text = "关闭"
+
+[node name="GuardianLabel" type="Label" parent="LoadoutOverlay/Center/Card/Column"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 15
+text = "守护角色"
+
+[node name="GuardianBar" type="HBoxContainer" parent="LoadoutOverlay/Center/Card/Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+unique_name_in_owner = true
+
+[node name="ModuleLabel" type="Label" parent="LoadoutOverlay/Center/Card/Column"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 15
+text = "装备"
+
+[node name="ModuleBar" type="HBoxContainer" parent="LoadoutOverlay/Center/Card/Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+unique_name_in_owner = true
+
+[node name="Options" type="HBoxContainer" parent="LoadoutOverlay/Center/Card/Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Spacer" type="Control" parent="LoadoutOverlay/Center/Card/Column/Options"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="AudioButton" type="Button" parent="LoadoutOverlay/Center/Card/Column/Options"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(86, 34)
+layout_mode = 2
+text = "音效"
+theme_type_variation = &"SmallButton"
+
+[node name="ResetButton" type="Button" parent="LoadoutOverlay/Center/Card/Column/Options"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(86, 34)
+layout_mode = 2
+text = "重置存档"
+theme_type_variation = &"SmallButton"
 
 [node name="CodexOverlay" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -273,8 +358,9 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="CodexCard" type="PanelContainer" parent="CodexOverlay/CenterContainer"]
+theme_type_variation = &"PaperPanel"
 unique_name_in_owner = true
-custom_minimum_size = Vector2(720, 440)
+custom_minimum_size = Vector2(720, 372)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="CodexOverlay/CenterContainer/CodexCard"]
@@ -295,7 +381,7 @@ text = "炮台"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(90, 38)
 layout_mode = 2
-text = "外星敌"
+text = "敌人"
 
 [node name="TabGuardians" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/TabRow"]
 unique_name_in_owner = true
@@ -329,8 +415,7 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(44, 38)
 layout_mode = 2
-modulate = Color(1, 0.56, 0.72, 1)
-text = "✕"
+text = "关闭"
 
 [node name="BodyBox" type="HBoxContainer" parent="CodexOverlay/CenterContainer/CodexCard/VBox"]
 layout_mode = 2
@@ -347,14 +432,16 @@ stretch_mode = 5
 [node name="InfoVBox" type="VBoxContainer" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+alignment = 1
+theme_override_constants/separation = 12
 
 [node name="CodexTitleLabel" type="Label" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
+theme_type_variation = &"PaperLabel"
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.48, 1)
 theme_override_font_sizes/font_size = 24
 text = "战术手枪"
+autowrap_mode = 3
 
 [node name="CodexActionButton" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
 unique_name_in_owner = true
@@ -365,38 +452,12 @@ size_flags_horizontal = 0
 text = "选择出战"
 
 [node name="CodexDescLabel" type="Label" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
+theme_type_variation = &"PaperLabel"
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
 theme_override_font_sizes/font_size = 15
 text = "高射速轻型哨戒"
-autowrap_mode = 2
-
-[node name="Bar1Label" type="Label" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "伤害"
-
-[node name="StatBar1" type="ProgressBar" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 18)
-layout_mode = 2
-value = 50.0
-show_percentage = false
-
-[node name="Bar2Label" type="Label" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "攻速 / 移速"
-
-[node name="StatBar2" type="ProgressBar" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 18)
-layout_mode = 2
-value = 70.0
-show_percentage = false
+autowrap_mode = 3
 
 [node name="ItemIconRow" type="HBoxContainer" parent="CodexOverlay/CenterContainer/CodexCard/VBox"]
 unique_name_in_owner = true
@@ -424,6 +485,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="QuestsCard" type="PanelContainer" parent="QuestsOverlay/CenterContainer"]
+theme_type_variation = &"PaperPanel"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(720, 470)
 layout_mode = 2
@@ -436,18 +498,18 @@ theme_override_constants/separation = 10
 layout_mode = 2
 
 [node name="QuestsTitleLabel" type="Label" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox/Header"]
+theme_type_variation = &"PaperLabel"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 22
-text = "特殊任务与体力悬赏（每5分钟+1体力）"
+text = "任务奖励"
 
 [node name="CloseQuestsButton" type="Button" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox/Header"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(44, 38)
 layout_mode = 2
-modulate = Color(1, 0.56, 0.72, 1)
-text = "✕"
+text = "关闭"
 
 [node name="Scroll" type="ScrollContainer" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox"]
 layout_mode = 2

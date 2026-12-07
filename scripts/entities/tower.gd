@@ -3,22 +3,20 @@ extends Node2D
 
 const MAX_LEVEL := 3
 
-const TEXTURE_MAP: Dictionary = {
-	"rapid": "res://assets/textures/towers/tiers/tower_rapid_lv1.png",
-	"cannon": "res://assets/textures/towers/tiers/tower_cannon_lv1.png",
-	"frost": "res://assets/textures/towers/tiers/tower_frost_lv1.png",
-	"burst": "res://assets/textures/towers/tiers/tower_burst_lv1.png",
-	"sniper": "res://assets/textures/towers/tiers/tower_sniper_lv1.png",
-	"mortar": "res://assets/textures/towers/tiers/tower_mortar_lv1.png",
+# Recoil in pixels, length compression, and recovery duration by weapon.
+const FIRING_MOTION := {
+	"rapid": Vector3(5.0, 0.06, 0.12), "burst": Vector3(3.0, 0.08, 0.10),
+	"frost": Vector3(-4.0, -0.11, 0.23), "artillery": Vector3(12.0, 0.12, 0.30),
+	"cannon": Vector3(8.0, 0.08, 0.23), "mortar": Vector3(2.0, 0.12, 0.28),
+	"sniper": Vector3(-2.0, -0.15, 0.24), "space_carrier": Vector3(2.0, 0.18, 0.33),
+	"ufo": Vector3(0.0, 0.20, 0.27),
 }
 
-static func get_tier_texture_path(type_id: String, lvl: int) -> String:
-	var tid := type_id if TEXTURE_MAP.has(type_id) else "rapid"
-	return "res://assets/textures/towers/tiers/tower_%s_lv%d.png" % [tid, clampi(lvl, 1, MAX_LEVEL)]
+static func get_tier_texture_path(type_id: String, tier: int) -> String:
+	return "res://assets/textures/towers/tiers/tower_%s_lv%d.png" % [type_id, tier]
 
 @onready var base_sprite: Sprite2D = $BaseSprite
 @onready var turret_sprite: Sprite2D = $TurretSprite
-@onready var level_label: Label = $LevelLabel
 
 var tower_id: String = ""
 var tower_type: String = "rapid"
@@ -45,6 +43,8 @@ var splash_slow: bool = false
 var obstacle_mult: float = 1.0
 var _aura_phase: float = 0.0
 var is_aura_paused: bool = false
+var _resting_scale: Vector2
+var _firing_tween: Tween
 
 func setup(params: Dictionary) -> void:
 	tower_id = params.get("tower_id", "")
@@ -81,19 +81,17 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _apply_visuals() -> void:
-	var tex_path: String = get_tier_texture_path(tower_type, level)
-	if ResourceLoader.exists(tex_path):
-		turret_sprite.texture = load(tex_path)
-	turret_sprite.modulate = Color.WHITE
-	var visual_size := 51.0 if level == 1 else (56.0 if level == 2 else 62.0)
-	if turret_sprite.texture != null and turret_sprite.texture.get_size().x > 0.0:
-		var s := visual_size / turret_sprite.texture.get_size().x
-		turret_sprite.scale = Vector2(s, s)
+	turret_sprite.texture = load(get_tier_texture_path(tower_type, level))
+	var visual_size := 47.0 + 12.0 * (level - 1)
+	_resting_scale = Vector2.ONE * visual_size / turret_sprite.texture.get_width()
+	if _firing_tween and _firing_tween.is_valid():
+		_firing_tween.kill()
+	turret_sprite.position = Vector2.ZERO
+	turret_sprite.scale = _resting_scale
 	if base_sprite.texture != null and base_sprite.texture.get_size().x > 0.0:
 		var bs := (52.0 if level < 3 else 58.0) / base_sprite.texture.get_size().x
 		base_sprite.scale = Vector2(bs, bs)
 	base_sprite.modulate = Color.WHITE.lerp(base_color, 0.44)
-	level_label.visible = false
 	queue_redraw()
 
 func tick_cooldown(dt: float) -> void:
@@ -104,13 +102,21 @@ func can_fire() -> bool:
 
 func mark_fired(target_pos: Vector2) -> void:
 	cooldown = fire_interval
-	if turret_sprite != null:
-		var aim_angle := (target_pos - global_position).angle() + PI * 0.5
-		turret_sprite.rotation = aim_angle
-		var kick_dir := Vector2.DOWN.rotated(aim_angle) * 4.5
-		turret_sprite.position = kick_dir
-		var tween := turret_sprite.create_tween()
-		tween.tween_property(turret_sprite, "position", Vector2.ZERO, minf(0.14, fire_interval * 0.45)).set_ease(Tween.EASE_OUT)
+	var motion: Vector3 = FIRING_MOTION[tower_type]
+	var aim := (target_pos - global_position).angle() + PI * 0.5
+	var power := 1.0 + (level - 1) * 0.22
+	if _firing_tween and _firing_tween.is_valid():
+		_firing_tween.kill()
+	turret_sprite.rotation = aim
+	turret_sprite.position = Vector2.DOWN.rotated(aim) * motion.x * power
+	var stretch := Vector2(1.0 + motion.y * power * 0.7, 1.0 - motion.y * power)
+	if tower_type == "ufo":
+		stretch = Vector2.ONE * (1.0 + motion.y * power)
+	turret_sprite.scale = _resting_scale * stretch
+	_firing_tween = turret_sprite.create_tween().set_parallel(true)
+	var finish := minf(motion.z, fire_interval * 0.85)
+	_firing_tween.tween_property(turret_sprite, "position", Vector2.ZERO, finish).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_firing_tween.tween_property(turret_sprite, "scale", _resting_scale, finish).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func get_upgrade_cost() -> int:
 	var level_step := level - 1
@@ -138,7 +144,7 @@ func upgrade(cost: int) -> void:
 			elif level == 3:
 				shot_count = 2
 				crit_chance = minf(0.75, crit_chance + 0.12)
-		"cannon":
+		"cannon", "artillery":
 			damage = roundi(damage * 1.38 + 8.0)
 			attack_range += 12.0
 			fire_interval = maxf(0.72, fire_interval * 0.92)
@@ -188,7 +194,18 @@ func upgrade(cost: int) -> void:
 				chain_hits = 2
 				crit_chance = minf(0.85, crit_chance + 0.14)
 				crit_multiplier += 0.40
-		"mortar":
+		"ufo":
+			damage = roundi(damage * 1.32 + 10.0)
+			attack_range += 16.0
+			fire_interval *= 0.88
+			splash_radius += 13.0
+			slow_factor -= 0.10
+			slow_duration += 0.3
+			crit_chance += 0.07
+			splash_slow = true
+			if level == 3:
+				chain_hits = 2
+		"mortar", "space_carrier":
 			damage = roundi(damage * 1.30 + 10.0)
 			attack_range += 12.0
 			fire_interval = maxf(0.95, fire_interval * 0.92)
@@ -206,8 +223,6 @@ func upgrade(cost: int) -> void:
 		turret_sprite.scale = base_s * 1.28
 		var tw := turret_sprite.create_tween()
 		tw.tween_property(turret_sprite, "scale", base_s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if level_label != null:
-		level_label.text = "Lv.%d" % level
 	queue_redraw()
 
 func get_tier_trait_label() -> String:
@@ -224,6 +239,12 @@ func get_tier_trait_label() -> String:
 			return "超远狙击" if level == 1 else ("精密锁敌" if level == 2 else "★ 贯穿连锁激光")
 		"mortar":
 			return "大域轰炸" if level == 1 else ("燃烧溅射" if level == 2 else "★ 双舰洗地/拆障")
+		"artillery":
+			return ["范围重击", "扩大溅射·破盾", "攻城震荡"][level - 1]
+		"space_carrier":
+			return ["舰载轰炸", "广域爆破", "双机强袭"][level - 1]
+		"ufo":
+			return ["减速脉冲", "广域减速", "跳跃脉冲"][level - 1]
 	return ""
 
 func set_selected(selected: bool) -> void:
