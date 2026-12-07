@@ -2,6 +2,7 @@ class_name TowerCombatSystem
 extends Node2D
 
 signal obstacle_hit(pos: Vector2, damage: float)
+signal crit_landed(pos: Vector2, damage: int)
 
 const BULLET_SCENE := preload("res://scenes/entities/Bullet.tscn")
 const HIT_EFFECT_SCENE := preload("res://scenes/entities/HitEffect.tscn")
@@ -11,6 +12,7 @@ const HIT_EFFECT_SCENE := preload("res://scenes/entities/HitEffect.tscn")
 @export var path_manager: PathManager
 @export var build_spot_manager: BuildSpotManager
 
+var bonus_crit_chance: float = 0.0
 var bullets: Array[Bullet] = []
 
 func tick(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> void:
@@ -45,9 +47,12 @@ func _fire_bullets(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> vo
 				"splash_radius": tower.splash_radius,
 				"slow_factor": tower.slow_factor,
 				"slow_duration": tower.slow_duration,
+				"crit_chance": tower.crit_chance,
+				"crit_multiplier": tower.crit_multiplier,
 			})
 			bullets.append(bullet)
 			tower.mark_fired(target.global_position)
+			_spawn_muzzle_flash(tower.position, (target.position - tower.position).normalized(), tower.tower_type)
 			continue
 
 		if build_spot_manager != null:
@@ -101,13 +106,20 @@ func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 		var step := bullet.speed * dt
 
 		if distance <= step:
-			target.apply_damage(bullet.damage)
-			_spawn_hit_effect(target.position)
+			var final_dmg := bullet.damage
+			var is_crit := randf() < minf(0.85, bullet.crit_chance + bonus_crit_chance)
+			if is_crit:
+				final_dmg = roundi(float(bullet.damage) * bullet.crit_multiplier)
+				crit_landed.emit(target.position, final_dmg)
+			target.apply_damage(final_dmg)
+			var cfg := ConfigService.get_tower_config(bullet.source_tower_type)
+			var fx_col: Color = Color(1.0, 0.88, 0.25) if is_crit else cfg.get("color", Color(1.0, 0.85, 0.45))
+			_spawn_hit_effect(target.position, fx_col, maxf(24.0 if is_crit else 18.0, bullet.splash_radius))
 			AudioManager.play_sfx("hit")
 			if bullet.slow_factor < 1.0:
 				target.apply_slow(bullet.slow_factor, bullet.slow_duration)
 			if bullet.splash_radius > 0.0:
-				_apply_splash_damage(target, enemies, bullet.splash_radius, roundi(bullet.damage * 0.45))
+				_apply_splash_damage(target, enemies, bullet.splash_radius, roundi(final_dmg * 0.45))
 			bullet.queue_free()
 			bullets.remove_at(i)
 			continue
@@ -156,9 +168,19 @@ func _apply_splash_damage(primary: Enemy, enemies: Array[Enemy], radius: float, 
 		if primary.position.distance_squared_to(enemy.position) <= radius_sq:
 			enemy.apply_damage(splash_damage)
 
-func _spawn_hit_effect(pos: Vector2) -> void:
+func _spawn_hit_effect(pos: Vector2, color: Color = Color(1.0, 0.85, 0.45), ring_radius: float = 18.0) -> void:
 	if effect_layer == null:
 		return
 	var fx: HitEffect = HIT_EFFECT_SCENE.instantiate()
 	fx.position = pos
 	effect_layer.add_child(fx)
+	fx.setup(color, ring_radius)
+
+func _spawn_muzzle_flash(tower_pos: Vector2, dir: Vector2, tower_type: String) -> void:
+	if effect_layer == null:
+		return
+	var cfg := ConfigService.get_tower_config(tower_type)
+	var vfx := VfxBurst.new()
+	vfx.position = tower_pos + dir * 20.0
+	vfx.setup(cfg.get("color", Color(1.0, 0.9, 0.5)), 12.0, 4, 0.12)
+	effect_layer.add_child(vfx)

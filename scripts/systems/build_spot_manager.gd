@@ -1,6 +1,9 @@
 class_name BuildSpotManager
 extends Node2D
 
+const BUSH_TEX: Texture2D = preload("res://assets/textures/map/obstacle_bush.png")
+const CRATE_TEX: Texture2D = preload("res://assets/textures/map/obstacle_crate.png")
+
 const MAP_MIN_X := -428.0
 const MAP_MAX_X := 428.0
 const MAP_MIN_Y := -220.0
@@ -15,6 +18,7 @@ var hover_pos: Vector2 = Vector2.ZERO
 var show_preview: bool = false
 var preview_valid: bool = false
 var preview_range: float = 0.0
+var preview_tex: Texture2D = null
 
 func load_level(level_id: int) -> void:
 	var level := ConfigService.get_level_config(level_id)
@@ -33,11 +37,12 @@ func load_level(level_id: int) -> void:
 		})
 	queue_redraw()
 
-func set_preview(active: bool, pos: Vector2 = Vector2.ZERO, valid: bool = false, range_radius: float = 0.0) -> void:
+func set_preview(active: bool, pos: Vector2 = Vector2.ZERO, valid: bool = false, range_radius: float = 0.0, tex: Texture2D = null) -> void:
 	show_preview = active
 	hover_pos = pos
 	preview_valid = valid
 	preview_range = range_radius
+	preview_tex = tex
 	queue_redraw()
 
 func find_obstacle_at(pos: Vector2) -> int:
@@ -114,35 +119,18 @@ func _distance_to_segment(point: Vector2, a: Vector2, b: Vector2) -> float:
 	return point.distance_to(proj)
 
 func _draw() -> void:
-	var rect := Rect2(Vector2(MAP_MIN_X, MAP_MIN_Y), Vector2(MAP_MAX_X - MAP_MIN_X, MAP_MAX_Y - MAP_MIN_Y))
-	draw_rect(rect, Color(0.12, 0.17, 0.15, 0.42), true)
-	var grid_col := Color(0.28, 0.42, 0.36, 0.14)
-	var gx := MAP_MIN_X + 40.0
-	while gx < MAP_MAX_X:
-		draw_line(Vector2(gx, MAP_MIN_Y), Vector2(gx, MAP_MAX_Y), grid_col, 1.0)
-		gx += 40.0
-	var gy := MAP_MIN_Y + 40.0
-	while gy < MAP_MAX_Y:
-		draw_line(Vector2(MAP_MIN_X, gy), Vector2(MAP_MAX_X, gy), grid_col, 1.0)
-		gy += 40.0
-	draw_rect(rect, Color(0.32, 0.52, 0.44, 0.55), false, 2.0)
+	if show_preview:
+		var rect := Rect2(Vector2(MAP_MIN_X, MAP_MIN_Y), Vector2(MAP_MAX_X - MAP_MIN_X, MAP_MAX_Y - MAP_MIN_Y))
+		draw_rect(rect, Color(0.32, 0.62, 0.54, 0.25), false, 1.5)
 
 	for i in range(obstacles.size()):
 		var obstacle := obstacles[i]
 		var obs_pos: Vector2 = obstacle["position"]
 		var obs_rad: float = float(obstacle["radius"])
 		var is_bush: bool = obstacle.get("kind", "bush") == "bush"
-		draw_circle(obs_pos + Vector2(3.0, 5.0), obs_rad, Color(0.04, 0.06, 0.05, 0.45))
-		if is_bush:
-			draw_circle(obs_pos, obs_rad, Color(0.16, 0.36, 0.22, 0.95))
-			draw_circle(obs_pos + Vector2(-obs_rad * 0.28, -obs_rad * 0.2), obs_rad * 0.58, Color(0.24, 0.52, 0.30, 0.95))
-			draw_circle(obs_pos + Vector2(obs_rad * 0.26, -obs_rad * 0.15), obs_rad * 0.52, Color(0.28, 0.58, 0.34, 0.9))
-			draw_arc(obs_pos, obs_rad, 0.0, TAU, 24, Color(0.38, 0.72, 0.44, 0.75), 1.5)
-		else:
-			var log_rect := Rect2(obs_pos - Vector2(obs_rad * 0.85, obs_rad * 0.48), Vector2(obs_rad * 1.7, obs_rad * 0.96))
-			draw_rect(log_rect, Color(0.38, 0.26, 0.16, 0.96), true)
-			draw_rect(log_rect, Color(0.62, 0.44, 0.28, 0.85), false, 2.0)
-			draw_circle(obs_pos + Vector2(obs_rad * 0.65, 0.0), obs_rad * 0.34, Color(0.56, 0.40, 0.24, 0.95))
+		var tex := BUSH_TEX if is_bush else CRATE_TEX
+		var sz := obs_rad * 2.2
+		draw_texture_rect(tex, Rect2(obs_pos - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), false)
 
 		var hp := float(obstacle.get("hp", 100.0))
 		var max_hp := float(obstacle.get("max_hp", 100.0))
@@ -160,10 +148,12 @@ func _draw() -> void:
 			draw_line(obs_pos + Vector2(0, obs_rad + 2.0), obs_pos + Vector2(0, obs_rad + 10.0), Color(1.0, 0.82, 0.3), 2.0)
 
 	if show_preview:
-		var color := Color(0.28, 0.92, 0.48, 0.32) if preview_valid else Color(0.95, 0.28, 0.32, 0.32)
-		var border := Color(0.35, 1.0, 0.55, 0.85) if preview_valid else Color(1.0, 0.35, 0.38, 0.85)
+		var color := Color(0.28, 0.95, 0.52, 0.34) if preview_valid else Color(0.98, 0.30, 0.34, 0.34)
+		var border := Color(0.38, 1.0, 0.58, 0.92) if preview_valid else Color(1.0, 0.38, 0.42, 0.92)
 		if preview_range > 0.0:
-			draw_circle(hover_pos, preview_range, Color(border.r, border.g, border.b, 0.09))
-			draw_arc(hover_pos, preview_range, 0.0, TAU, 48, Color(border.r, border.g, border.b, 0.45), 1.5)
+			draw_circle(hover_pos, preview_range, Color(border.r, border.g, border.b, 0.12))
+			draw_arc(hover_pos, preview_range, 0.0, TAU, 48, Color(border.r, border.g, border.b, 0.60), 2.0)
 		draw_circle(hover_pos, TOWER_RADIUS, color)
-		draw_arc(hover_pos, TOWER_RADIUS, 0.0, TAU, 32, border, 2.0)
+		draw_arc(hover_pos, TOWER_RADIUS, 0.0, TAU, 32, border, 2.5)
+		if preview_tex != null:
+			draw_texture_rect(preview_tex, Rect2(hover_pos - Vector2(24, 24), Vector2(48, 48)), false, Color(1, 1, 1, 0.8) if preview_valid else Color(1, 0.45, 0.45, 0.7))

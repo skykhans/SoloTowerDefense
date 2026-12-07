@@ -20,6 +20,8 @@ var damage: int = 10
 var splash_radius: float = 0.0
 var slow_factor: float = 1.0
 var slow_duration: float = 0.0
+var crit_chance: float = 0.1
+var crit_multiplier: float = 1.75
 var source_tower_type: String = "rapid"
 
 func setup(params: Dictionary) -> void:
@@ -32,6 +34,8 @@ func setup(params: Dictionary) -> void:
 	splash_radius = float(params.get("splash_radius", 0.0))
 	slow_factor = float(params.get("slow_factor", 1.0))
 	slow_duration = float(params.get("slow_duration", 0.0))
+	crit_chance = float(params.get("crit_chance", 0.1))
+	crit_multiplier = float(params.get("crit_multiplier", 1.75))
 	source_tower_type = params.get("source_tower_type", "rapid")
 
 	if is_inside_tree():

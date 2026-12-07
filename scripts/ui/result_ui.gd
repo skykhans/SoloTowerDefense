@@ -27,19 +27,25 @@ func _render() -> void:
 	var victory: bool = result.get("result", "failure") == "victory"
 	var level_id := int(result.get("level_id", 1))
 	var level := ConfigService.get_level_config(level_id)
-	title_label.text = "第 %d 关「%s」 - %s" % [level_id, str(level["name"]), "战斗胜利！" if victory else "防线失守"]
+	title_label.text = "第 %d 关「%s」 · %s" % [level_id, str(level["name"]), "战斗胜利！" if victory else "防线失守"]
+	title_label.modulate = Color(0.45, 0.96, 0.65) if victory else Color(1.0, 0.45, 0.45)
 
 	if victory:
 		var stars := int(result.get("stars", 1))
-		stars_label.text = "评价星级: %s%s" % ["★".repeat(stars), "☆".repeat(3 - stars)]
+		stars_label.text = "地球防线安全！指挥官评价: %s%s" % ["★".repeat(stars), "☆".repeat(3 - stars)]
 	else:
-		stars_label.text = "继续调整炮塔布局再试试吧！"
+		stars_label.text = "地球防区失守……重整防卫炮塔再次迎敌！"
 
 	var lines: Array[String] = [
 		"到达波次: %d" % int(result.get("reached_wave", 1)),
 		"击杀敌人: %d" % int(result.get("kills", 0)),
 		"历史最高波次: %d" % int(result.get("best_wave", 1)),
+		"获得经验: +%d XP" % int(result.get("gained_xp", 0)),
 	]
+	var old_lvl := int(result.get("commander_old_level", 1))
+	var new_lvl := int(result.get("commander_new_level", 1))
+	if new_lvl > old_lvl:
+		lines.append("🎖 指挥官升级: Lv.%d → Lv.%d！（全塔属性与能力提升）" % [old_lvl, new_lvl])
 	if victory:
 		lines.append("获得金币: +%d" % int(result.get("awarded_coins", 0)))
 		var first_clear := int(result.get("first_clear_reward", 0))
@@ -48,6 +54,8 @@ func _render() -> void:
 		var unlocked_id := int(result.get("unlocked_level_id", 0))
 		if unlocked_id > 0:
 			lines.append("解锁新关卡: 第 %d 关" % unlocked_id)
+		if result.get("all_obstacles_cleared", false):
+			lines.append("🏆 额外成就: 障碍物全清！")
 
 	detail_label.text = "\n".join(lines)
 	_next_level_id = int(result.get("next_level_id", 0))

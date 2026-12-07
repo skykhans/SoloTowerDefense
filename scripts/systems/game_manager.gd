@@ -3,10 +3,13 @@ extends Node2D
 
 signal state_changed
 signal tower_selected(tower: Tower)
+signal quick_build_requested(local_pos: Vector2)
 
 const INITIAL_AUTO_WAVE_DELAY := 5.0
 const BETWEEN_WAVE_AUTO_DELAY := 2.2
 const TOWER_CLICK_RADIUS := 30.0
+const ITEM_COOLDOWNS := {"bomb": 10.0, "freeze": 12.0, "shield": 14.0, "heal": 16.0}
+const OVERCLOCK_DURATION := 5.0
 
 const ENEMY_SCENE := preload("res://scenes/entities/Enemy.tscn")
 const TOWER_SCENE := preload("res://scenes/entities/Tower.tscn")
@@ -14,11 +17,16 @@ const TOWER_SCENE := preload("res://scenes/entities/Tower.tscn")
 @export var path_manager: PathManager
 @export var build_spot_manager: BuildSpotManager
 @export var tower_combat_system: TowerCombatSystem
+@export var terrain_backdrop: TerrainBackdrop
+@export var background_rect: TextureRect
 @export var enemy_layer: Node2D
 @export var tower_layer: Node2D
 
 var current_level_id: int = 1
 var lives: int = 20
+var max_lives: int = 20
+var guardian_shield: int = 0
+var max_guardian_shield: int = 0
 var gold: int = 120
 var wave: int = 1
 var kills: int = 0
@@ -33,9 +41,22 @@ var selected_build_tower_type: String = ""
 var selected_tower: Tower = null
 var auto_wave_delay_remaining: float = 0.0
 var tutorial_step: String = "build"
+var all_obstacles_cleared: bool = false
+var bonus_crit_chance: float = 0.0
+var bonus_drop_rate: float = 0.0
+var tactical_boost_level: int = 0
+var obstacle_growth_score: int = 0
+var turret_growth_tier: int = 0
+var overclock_remaining: float = 0.0
+var item_cooldowns: Dictionary = {"bomb": 0.0, "freeze": 0.0, "shield": 0.0, "heal": 0.0}
+var _equipped_module: Dictionary = {}
+var _active_base: Dictionary = {}
+var _active_guardian: Dictionary = {}
+var _shield_regen_timer: float = 0.0
 
 var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
+var loot_drops: Array[LootDrop] = []
 var _tower_counter: int = 0
 var _wave_spawn_system := WaveSpawnSystem.new()
 
@@ -45,6 +66,7 @@ func _ready() -> void:
 	if tower_combat_system != null:
 		tower_combat_system.build_spot_manager = build_spot_manager
 		tower_combat_system.obstacle_hit.connect(_on_obstacle_hit)
+		tower_combat_system.crit_landed.connect(_on_crit_landed)
 	reset_battle()
 
 func reset_battle() -> void:
@@ -55,20 +77,45 @@ func reset_battle() -> void:
 	for tower in towers:
 		if is_instance_valid(tower):
 			tower.queue_free()
+	for drop in loot_drops:
+		if is_instance_valid(drop):
+			drop.queue_free()
 	enemies.clear()
 	towers.clear()
+	loot_drops.clear()
 	if tower_combat_system != null:
 		tower_combat_system.reset()
 
+	var cmd_bonuses := SaveService.get_commander_bonuses()
 	current_level_id = int(SaveService.data.get("selected_level", 1))
+	var lvl := ConfigService.get_level_config(current_level_id)
+	var hid_mod: Dictionary = lvl.get("modifier", {})
+	_active_guardian = ConfigService.get_guardian_config(SaveService.get_selected_guardian())
+	_active_base = ConfigService.get_base_for_level(current_level_id if current_level_id <= 30 else 9)
+	var mod_id := str(SaveService.data.get("equipped_module", "crit_lens"))
+	_equipped_module = ConfigService.get_module_config(mod_id)
+	bonus_crit_chance = float(_equipped_module.get("crit_bonus", 0.0)) + float(cmd_bonuses["crit_bonus"]) + float(_active_base.get("crit_bonus", 0.0)) + float(_active_guardian.get("crit_bonus", 0.0))
+	bonus_drop_rate = float(_equipped_module.get("drop_bonus", 0.0)) + float(cmd_bonuses["drop_bonus"]) + float(_active_base.get("drop_bonus", 0.0)) + float(_active_guardian.get("drop_bonus", 0.0)) + float(hid_mod.get("drop_bonus", 0.0))
+	tactical_boost_level = 0
+	obstacle_growth_score = 0
+	turret_growth_tier = 0
+	for k in item_cooldowns.keys():
+		item_cooldowns[k] = 0.0
+	overclock_remaining = 4.0 if str(hid_mod.get("id", "")) == "overcharge" else 0.0
+	_shield_regen_timer = 0.0
+	if tower_combat_system != null:
+		tower_combat_system.bonus_crit_chance = bonus_crit_chance
+
 	best_wave = int(SaveService.data.get("best_wave", 1))
-	var level := ConfigService.get_level_config(current_level_id)
-	lives = int(level["starting_lives"])
-	gold = int(level["starting_gold"])
-	wave = int(level["wave_start"])
+	max_lives = int(lvl["starting_lives"]) + int(_active_guardian.get("lives_bonus", 0))
+	lives = max_lives
+	max_guardian_shield = int(_active_guardian.get("base_shield", 0))
+	guardian_shield = max_guardian_shield
+	gold = int(lvl["starting_gold"]) + int(cmd_bonuses["start_gold_bonus"]) + int(_active_guardian.get("gold_bonus", 0))
+	wave = int(lvl["wave_start"])
 	kills = 0
 	is_paused = false
-	speed_multiplier = 1.0
+	speed_multiplier = clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 3.0)
 	is_game_over = false
 	is_victory = false
 	phase = "idle"
@@ -76,10 +123,20 @@ func reset_battle() -> void:
 	selected_build_tower_type = ""
 	selected_tower = null
 	_tower_counter = 0
+	all_obstacles_cleared = false
 	tutorial_step = "complete" if SaveService.data.get("tutorial_completed", false) else "build"
 
+	var bg_lvl := clampi(int(lvl.get("bg_level_id", current_level_id)), 1, 30)
+	if background_rect != null:
+		var bg_path := "res://assets/textures/backgrounds/level_%02d.png" % bg_lvl
+		if ResourceLoader.exists(bg_path):
+			background_rect.texture = load(bg_path)
+	if terrain_backdrop != null:
+		terrain_backdrop.setup(bg_lvl)
 	if path_manager != null:
-		path_manager.load_path(str(level.get("path_id", "path-1")))
+		path_manager.load_path(str(lvl.get("path_id", "path-1")), int(lvl.get("chapter_id", 1)), bg_lvl)
+		path_manager.set_guardian(str(_active_guardian.get("tex", "")), guardian_shield, max_guardian_shield)
+		path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
 	if build_spot_manager != null:
 		build_spot_manager.load_level(current_level_id)
 		build_spot_manager.set_preview(false)
@@ -93,16 +150,39 @@ func _process(delta: float) -> void:
 		return
 
 	var sim_delta := delta * speed_multiplier
+	for item_id in item_cooldowns.keys():
+		var cd := float(item_cooldowns[item_id])
+		if cd > 0.0:
+			item_cooldowns[item_id] = maxf(0.0, cd - sim_delta)
+	if overclock_remaining > 0.0:
+		overclock_remaining = maxf(0.0, overclock_remaining - sim_delta)
+		if overclock_remaining == 0.0 and tower_combat_system != null:
+			tower_combat_system.bonus_crit_chance = bonus_crit_chance
+
+	var regen_iv := float(_active_guardian.get("shield_regen_interval", 0.0))
+	if regen_iv > 0.0 and guardian_shield < max_guardian_shield:
+		_shield_regen_timer += sim_delta
+		if _shield_regen_timer >= regen_iv:
+			_shield_regen_timer -= regen_iv
+			guardian_shield += 1
+			if path_manager != null:
+				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
+				if path_manager.waypoints.size() > 0:
+					_spawn_floating_text(path_manager.waypoints[-1], "+1 🛡", Color(0.45, 0.9, 1.0))
+			state_changed.emit()
+
+	var combat_delta := sim_delta * (1.35 if overclock_remaining > 0.0 else 1.0)
 
 	for tower in towers:
 		if is_instance_valid(tower):
 			tower.set_upgrade_ready(tower.can_upgrade() and gold >= tower.get_upgrade_cost())
 
 	if phase == "idle" and auto_wave_delay_remaining > 0.0:
-		auto_wave_delay_remaining = maxf(0.0, auto_wave_delay_remaining - sim_delta)
-		state_changed.emit()
-		if auto_wave_delay_remaining == 0.0:
-			start_wave()
+		if bool(SaveService.data.get("auto_wave_enabled", true)):
+			auto_wave_delay_remaining = maxf(0.0, auto_wave_delay_remaining - sim_delta)
+			state_changed.emit()
+			if auto_wave_delay_remaining == 0.0:
+				start_wave()
 
 	if phase == "spawning":
 		var spawned_types := _wave_spawn_system.tick(sim_delta)
@@ -116,7 +196,7 @@ func _process(delta: float) -> void:
 	_move_enemies(sim_delta)
 	_apply_enemy_support(sim_delta)
 	if tower_combat_system != null:
-		tower_combat_system.tick(towers, enemies, sim_delta)
+		tower_combat_system.tick(towers, enemies, combat_delta)
 	_cleanup_dead_enemies()
 
 	if phase == "resolving" and enemies.is_empty():
@@ -136,7 +216,7 @@ func start_wave() -> void:
 	selected_build_tower_type = ""
 	if build_spot_manager != null:
 		build_spot_manager.set_preview(false)
-	var wave_def := ConfigService.create_wave_definition(wave)
+	var wave_def := ConfigService.create_wave_definition(wave, current_level_id)
 	pending_enemies = int(wave_def["total_count"])
 	phase = "spawning"
 	if tutorial_step == "start_wave":
@@ -155,6 +235,13 @@ func select_build_tower_type(type_id: String) -> void:
 	state_changed.emit()
 
 func handle_map_hover(local_pos: Vector2) -> void:
+	for i in range(loot_drops.size() - 1, -1, -1):
+		var drop := loot_drops[i]
+		if not is_instance_valid(drop):
+			loot_drops.remove_at(i)
+		elif drop.try_collect_at(local_pos, 32.0):
+			loot_drops.remove_at(i)
+
 	if build_spot_manager == null:
 		return
 	if selected_build_tower_type.is_empty():
@@ -162,13 +249,24 @@ func handle_map_hover(local_pos: Vector2) -> void:
 		return
 	var cfg := ConfigService.get_tower_config(selected_build_tower_type)
 	var valid := can_build_at(local_pos) and gold >= int(cfg["cost"])
-	build_spot_manager.set_preview(true, local_pos, valid, float(cfg["range"]))
+	var tex_path: String = Tower.TEXTURE_MAP.get(selected_build_tower_type, "")
+	var tex: Texture2D = load(tex_path) if (not tex_path.is_empty() and ResourceLoader.exists(tex_path)) else null
+	build_spot_manager.set_preview(true, local_pos, valid, float(cfg["range"]) * float(_equipped_module.get("range_mult", 1.0)) * float(_active_base.get("range_mult", 1.0)) * float(_active_guardian.get("range_mult", 1.0)), tex)
 
 func handle_map_click(local_pos: Vector2) -> void:
 	if is_game_over:
 		return
+	for i in range(loot_drops.size() - 1, -1, -1):
+		var drop := loot_drops[i]
+		if not is_instance_valid(drop):
+			loot_drops.remove_at(i)
+		elif drop.try_collect_at(local_pos, 34.0):
+			loot_drops.remove_at(i)
+			quick_build_requested.emit(Vector2.INF)
+			return
 	var clicked_tower := _find_tower_at(local_pos)
 	if clicked_tower != null:
+		quick_build_requested.emit(Vector2.INF)
 		if selected_tower == clicked_tower and clicked_tower.can_upgrade() and gold >= clicked_tower.get_upgrade_cost():
 			upgrade_selected_tower()
 		else:
@@ -178,15 +276,21 @@ func handle_map_click(local_pos: Vector2) -> void:
 	if selected_build_tower_type.is_empty() and build_spot_manager != null:
 		var obs_idx := build_spot_manager.find_obstacle_at(local_pos)
 		if obs_idx >= 0:
+			quick_build_requested.emit(Vector2.INF)
 			build_spot_manager.set_target_obstacle(obs_idx)
 			select_tower(null)
 			return
 
 	if not selected_build_tower_type.is_empty():
+		quick_build_requested.emit(Vector2.INF)
 		create_tower(selected_build_tower_type, local_pos)
 		return
 
 	select_tower(null)
+	if can_build_at(local_pos):
+		quick_build_requested.emit(local_pos)
+	else:
+		quick_build_requested.emit(Vector2.INF)
 
 func can_build_at(pos: Vector2) -> bool:
 	if build_spot_manager == null:
@@ -214,20 +318,30 @@ func create_tower(type_id: String, pos: Vector2) -> Tower:
 	var tower: Tower = TOWER_SCENE.instantiate()
 	tower_layer.add_child(tower)
 	_tower_counter += 1
+	var cmd_bonuses := SaveService.get_commander_bonuses()
 	tower.setup({
 		"tower_id": "tower-%d" % _tower_counter,
 		"tower_type": type_id,
 		"position": pos,
-		"range": cfg["range"],
-		"damage": cfg["damage"],
-		"fire_interval": cfg["fire_interval"],
+		"range": float(cfg["range"]) * float(_equipped_module.get("range_mult", 1.0)) * float(_active_base.get("range_mult", 1.0)) * float(_active_guardian.get("range_mult", 1.0)),
+		"damage": roundi(float(cfg["damage"]) * float(cmd_bonuses["damage_mult"]) * float(_active_base.get("dmg_mult", 1.0)) * float(_active_guardian.get("damage_mult", 1.0))),
+		"fire_interval": float(cfg["fire_interval"]) * float(_equipped_module.get("fire_mult", 1.0)) * float(_active_base.get("fire_mult", 1.0)),
 		"projectile_speed": cfg["projectile_speed"],
 		"splash_radius": cfg["splash_radius"],
 		"slow_factor": cfg["slow_factor"],
 		"slow_duration": cfg["slow_duration"],
+		"crit_chance": float(cfg.get("crit_chance", 0.1)),
+		"crit_multiplier": float(cfg.get("crit_multiplier", 1.75)) + float(_equipped_module.get("crit_mult_bonus", 0.0)) + float(cmd_bonuses["crit_mult_bonus"]),
+		"base_color": _active_base.get("color", Color.WHITE),
 		"spent_gold": cost,
 	})
+	if turret_growth_tier > 0:
+		tower.apply_growth_tier(turret_growth_tier)
 	towers.append(tower)
+	tower.scale = Vector2(0.55, 0.55)
+	var pop_tween := tower.create_tween()
+	pop_tween.tween_property(tower, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_spawn_vfx_burst(pos, Color(0.35, 0.92, 1.0), 42.0, 8, 0.26)
 	AudioManager.play_sfx("build")
 	if tutorial_step == "build":
 		tutorial_step = "start_wave"
@@ -257,6 +371,7 @@ func upgrade_selected_tower() -> bool:
 		return false
 	gold -= cost
 	selected_tower.upgrade(cost)
+	_spawn_vfx_burst(selected_tower.position, Color(1.0, 0.86, 0.28), 48.0, 10, 0.32)
 	AudioManager.play_sfx("upgrade")
 	if tutorial_step == "upgrade":
 		tutorial_step = "complete"
@@ -303,11 +418,28 @@ func _on_obstacle_hit(obs_pos: Vector2, amount: float) -> void:
 	if res.get("destroyed", false):
 		var reward := int(res.get("reward", 30))
 		gold += reward
+		SaveService.record_quest_stat("obstacles", 1)
+		var g_pts := 35 + (current_level_id if current_level_id <= 30 else 8) * 2
+		obstacle_growth_score += g_pts
+		_spawn_vfx_burst(res["position"], Color(0.95, 0.72, 0.28), 46.0, 10, 0.3)
 		AudioManager.play_sfx("enemy_death")
 		_spawn_gold_popup(res["position"], reward)
+		_spawn_floating_text(res["position"] + Vector2(0.0, -14.0), "+%d 成长分" % g_pts, Color(0.52, 0.96, 1.0, 1.0))
+		_spawn_obstacle_surprise_drop(res["position"])
 		if res.get("all_cleared", false):
+			all_obstacles_cleared = true
 			gold += 100
-			_spawn_gold_popup(res["position"] + Vector2(0.0, -20.0), 100)
+			obstacle_growth_score += 80
+			SaveService.record_quest_stat("all_clears", 1)
+			SaveService.add_stamina(2, true)
+			_spawn_floating_text(res["position"] + Vector2(0.0, -28.0), "全清 +100g +80分 +2⚡!", Color(0.45, 0.98, 0.62, 1.0))
+		var new_tier := int(obstacle_growth_score / 60)
+		if new_tier > turret_growth_tier:
+			turret_growth_tier = new_tier
+			for t in towers:
+				if is_instance_valid(t):
+					t.apply_growth_tier(turret_growth_tier)
+			_spawn_floating_text(res["position"] + Vector2(0.0, -42.0), "炮台成长 Lv.%d！升级-%d%% 火力+%d%%" % [turret_growth_tier, mini(45, turret_growth_tier * 10), turret_growth_tier * 6], Color(1.0, 0.88, 0.35, 1.0))
 		state_changed.emit()
 
 func _find_tower_at(pos: Vector2) -> Tower:
@@ -327,10 +459,20 @@ func _spawn_enemy(type_id: String, pos_override: Variant = null, wp_override: in
 	if enemy_layer == null or path_manager == null:
 		return
 	var cfg := ConfigService.get_enemy_config(type_id)
-	var hp_base := 42.0 + wave * 14.0 + pow(float(wave), 1.35) * 3.5
+	var scale_lvl := current_level_id if current_level_id <= 30 else 8
+	var diff_scale := 1.0 + float(scale_lvl - 1) * 0.12
+	var hp_base := (45.0 + wave * 16.0 + pow(float(wave), 1.45) * 4.2) * diff_scale
 	var speed_base := 52.0 + wave * 4.5
 	var hp := roundi(hp_base * float(cfg["hp_factor"]))
-	var shield_hp := roundi(hp * float(cfg.get("shield_factor", 0.0))) if cfg.has("shield_factor") else 0
+	var shield_factor := float(cfg.get("shield_factor", 0.0))
+	if wave >= 20 and (type_id == "boss" or type_id == "heavy"):
+		shield_factor += 0.35
+	var shield_hp := roundi(hp * shield_factor) if shield_factor > 0.0 else 0
+	var lvl_cfg := ConfigService.get_level_config(current_level_id)
+	var hid_mod: Dictionary = lvl_cfg.get("modifier", {})
+	var speed_val := speed_base * float(cfg["speed_factor"]) * float(hid_mod.get("speed_mult", 1.0))
+	if wave >= 10 and type_id == "fast":
+		speed_val *= 1.15
 	var heal_amount := maxi(1, roundi(hp * float(cfg.get("heal_factor", 0.0)))) if cfg.has("heal_factor") else 0
 	var reward := maxi(1, roundi((12 + floori(wave * 1.8) + int(cfg["reward_bonus"])) * reward_scale))
 
@@ -339,7 +481,7 @@ func _spawn_enemy(type_id: String, pos_override: Variant = null, wp_override: in
 	enemy.setup({
 		"enemy_type": type_id,
 		"hp": hp,
-		"speed": speed_base * float(cfg["speed_factor"]),
+		"speed": speed_val,
 		"reward": reward,
 		"life_damage": int(cfg["life_damage"]),
 		"shield_hp": shield_hp,
@@ -383,7 +525,23 @@ func _move_enemies(dt: float) -> void:
 			reached.append(enemy)
 
 	for enemy in reached:
-		lives = maxi(0, lives - enemy.life_damage)
+		var leak_red := int(_active_guardian.get("leak_reduction", 0))
+		var eff_dmg := maxi(1, enemy.life_damage - leak_red)
+		var sh_absorbed := 0
+		if guardian_shield > 0:
+			sh_absorbed = mini(guardian_shield, eff_dmg)
+			guardian_shield -= sh_absorbed
+			eff_dmg -= sh_absorbed
+		if eff_dmg > 0:
+			lives = maxi(0, lives - eff_dmg)
+		if path_manager != null:
+			path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
+		if sh_absorbed > 0 and eff_dmg > 0:
+			_spawn_floating_text(enemy.position, "-%d🛡 -%d♥" % [sh_absorbed, eff_dmg], Color(1.0, 0.45, 0.45, 1.0))
+		elif sh_absorbed > 0:
+			_spawn_floating_text(enemy.position, "护盾抵挡 -%d🛡" % sh_absorbed, Color(0.42, 0.88, 1.0, 1.0))
+		else:
+			_spawn_floating_text(enemy.position, "-%d ♥" % eff_dmg, Color(1.0, 0.35, 0.38, 1.0))
 		enemies.erase(enemy)
 		enemy.queue_free()
 		state_changed.emit()
@@ -417,8 +575,13 @@ func _cleanup_dead_enemies() -> void:
 		var split_info := enemy.consume_split()
 		gold += enemy.reward
 		kills += 1
+		SaveService.record_quest_stat("kills", 1)
+		SaveService.record_quest_stat("bounty_kills", 1)
+		var e_cfg := ConfigService.get_enemy_config(enemy.enemy_type)
+		_spawn_vfx_burst(enemy.position, e_cfg.get("color", Color(1.0, 0.4, 0.4)), 34.0 if enemy.enemy_type != "boss" else 64.0, 10, 0.28)
 		AudioManager.play_sfx("enemy_death")
 		_spawn_gold_popup(enemy.position, enemy.reward)
+		_try_spawn_loot_drop(enemy.position, enemy.enemy_type)
 		if not split_info.is_empty():
 			var count := int(split_info["count"])
 			var split_type := str(split_info["enemy_type"])
@@ -429,22 +592,234 @@ func _cleanup_dead_enemies() -> void:
 		enemy.queue_free()
 		state_changed.emit()
 
+func get_tactical_boost_cost() -> int:
+	return 80 + tactical_boost_level * 40
+
+func buy_tactical_boost() -> bool:
+	var cost := get_tactical_boost_cost()
+	if gold < cost or is_game_over:
+		return false
+	gold -= cost
+	tactical_boost_level += 1
+	bonus_crit_chance += 0.06
+	bonus_drop_rate += 0.08
+	_sync_combat_crit()
+	AudioManager.play_sfx("upgrade")
+	state_changed.emit()
+	return true
+
+func get_item_cooldown(item_id: String) -> float:
+	return float(item_cooldowns.get(item_id, 0.0))
+
+func has_active_item_cooldowns() -> bool:
+	if overclock_remaining > 0.0:
+		return true
+	for k in item_cooldowns.keys():
+		if float(item_cooldowns[k]) > 0.0:
+			return true
+	return false
+
+func use_battle_item(item_id: String) -> bool:
+	if is_paused or is_game_over or get_item_cooldown(item_id) > 0.0:
+		return false
+	if item_id == "bomb" and enemies.is_empty():
+		return false
+	var cfg := ConfigService.get_battle_item_config(item_id)
+	var used_gold := false
+	if not SaveService.consume_item(item_id, 1):
+		var fallback_cost := int(cfg.get("gold_fallback", 80))
+		if gold < fallback_cost:
+			return false
+		gold -= fallback_cost
+		used_gold = true
+
+	var cmd_bonuses := SaveService.get_commander_bonuses()
+	var base_cd := float(ITEM_COOLDOWNS.get(item_id, 12.0))
+	item_cooldowns[item_id] = base_cd * float(cmd_bonuses["cd_mult"]) * float(_active_guardian.get("cd_mult", 1.0))
+
+	match item_id:
+		"bomb":
+			var target_enemy: Enemy = null
+			var best_wp := -1
+			for e in enemies:
+				if is_instance_valid(e) and not e.is_dead and e.waypoint_index > best_wp:
+					best_wp = e.waypoint_index
+					target_enemy = e
+			if target_enemy == null:
+				return false
+			var center := target_enemy.position
+			var radius := 140.0
+			var dmg := 120 + wave * 22
+			for e in enemies:
+				if is_instance_valid(e) and not e.is_dead and e.position.distance_squared_to(center) <= radius * radius:
+					e.apply_damage(dmg)
+			if build_spot_manager != null:
+				var hit_obs: Array[Vector2] = []
+				for obs in build_spot_manager.obstacles:
+					var op: Vector2 = obs["position"]
+					if op.distance_squared_to(center) <= radius * radius:
+						hit_obs.append(op)
+				for op in hit_obs:
+					_on_obstacle_hit(op, float(dmg) * 0.5)
+			_spawn_vfx_burst(center, Color(1.0, 0.36, 0.22), radius, 18, 0.44)
+			_spawn_floating_text(center, "轨道轰炸! -%d%s" % [dmg, (" (-%dg)" % int(cfg["gold_fallback"])) if used_gold else ""], Color(1.0, 0.48, 0.28))
+			AudioManager.play_sfx("hit")
+		"freeze":
+			for e in enemies:
+				if is_instance_valid(e) and not e.is_dead:
+					e.apply_slow(0.18, 4.5)
+					_spawn_vfx_burst(e.position, Color(0.45, 0.92, 1.0), 26.0, 6, 0.3)
+			var f_pos := path_manager.waypoints[int(path_manager.waypoints.size() / 2)] if (path_manager != null and path_manager.waypoints.size() > 0) else Vector2.ZERO
+			_spawn_floating_text(f_pos, "极寒冰冻 4.5s!", Color(0.45, 0.94, 1.0))
+			AudioManager.play_sfx("upgrade")
+		"shield":
+			guardian_shield = mini(max_guardian_shield + 4, guardian_shield + 3)
+			overclock_remaining = maxf(overclock_remaining, OVERCLOCK_DURATION)
+			_sync_combat_crit()
+			var s_pos := path_manager.waypoints[-1] if (path_manager != null and path_manager.waypoints.size() > 0) else Vector2.ZERO
+			if path_manager != null:
+				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
+			_spawn_vfx_burst(s_pos, Color(0.38, 0.85, 1.0), 54.0, 12, 0.38)
+			_spawn_floating_text(s_pos, "+3🛡 全塔超频!", Color(0.45, 0.92, 1.0))
+			AudioManager.play_sfx("upgrade")
+		"heal":
+			lives = mini(max_lives, lives + 3)
+			var h_pos := path_manager.waypoints[-1] if (path_manager != null and path_manager.waypoints.size() > 0) else Vector2.ZERO
+			if path_manager != null:
+				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
+			_spawn_vfx_burst(h_pos, Color(1.0, 0.48, 0.65), 48.0, 12, 0.38)
+			_spawn_floating_text(h_pos, "急救恢复 +3♥!", Color(1.0, 0.56, 0.72))
+			AudioManager.play_sfx("upgrade")
+
+	SaveService.record_quest_stat("items_used", 1)
+	state_changed.emit()
+	return true
+
+func cast_orbital_strike() -> bool:
+	return use_battle_item("bomb")
+
+func cast_overclock_surge() -> bool:
+	return use_battle_item("shield")
+
+func get_effective_crit_bonus() -> float:
+	return bonus_crit_chance + (0.35 if overclock_remaining > 0.0 else 0.0)
+
+func get_effective_drop_bonus() -> float:
+	return bonus_drop_rate + (0.30 if overclock_remaining > 0.0 else 0.0)
+
+func _sync_combat_crit() -> void:
+	if tower_combat_system != null:
+		tower_combat_system.bonus_crit_chance = get_effective_crit_bonus()
+
+func _on_crit_landed(pos: Vector2, dmg: int) -> void:
+	if bool(SaveService.data.get("show_crit_text", true)):
+		_spawn_floating_text(pos + Vector2(0.0, -10.0), "暴击 %d!" % dmg, Color(1.0, 0.78, 0.2))
+
+func _try_spawn_loot_drop(pos: Vector2, enemy_type: String) -> void:
+	var base_chance := 0.12
+	if enemy_type == "boss":
+		base_chance = 1.0
+	elif enemy_type in ["heavy", "shield", "split", "healer"]:
+		base_chance = 0.28
+	if randf() > minf(0.95, base_chance + get_effective_drop_bonus()):
+		return
+	var roll := randf()
+	var drop_type := "gold"
+	var val := 28 + wave * 3
+	if roll < 0.22:
+		drop_type = "chip"
+		val = 5
+	elif roll < 0.38:
+		drop_type = "repair"
+		val = 1
+	elif roll < 0.56:
+		var item_pool := ["item_bomb", "item_freeze", "item_shield", "item_heal"]
+		drop_type = item_pool[randi() % item_pool.size()]
+		val = 1
+	elif roll < 0.68:
+		drop_type = "stamina"
+		val = 1
+	_create_drop_node(drop_type, pos + Vector2(randf_range(-10.0, 10.0), randf_range(-10.0, 10.0)), val)
+
+func _spawn_obstacle_surprise_drop(pos: Vector2) -> void:
+	var roll := randf()
+	if roll < 0.45:
+		var item_pool := ["item_bomb", "item_freeze", "item_shield", "item_heal"]
+		_create_drop_node(item_pool[randi() % item_pool.size()], pos, 1)
+	elif roll < 0.72:
+		_create_drop_node("stamina", pos, 1)
+	else:
+		_create_drop_node("chip", pos, 5)
+
+func _create_drop_node(drop_type: String, pos: Vector2, val: int) -> void:
+	var layer := tower_combat_system.effect_layer if (tower_combat_system != null and tower_combat_system.effect_layer != null) else enemy_layer
+	if layer == null:
+		return
+	var drop := LootDrop.new()
+	drop.setup(drop_type, pos, val)
+	drop.collected.connect(_on_loot_collected)
+	layer.add_child(drop)
+	loot_drops.append(drop)
+
+func _on_loot_collected(drop_type: String, val: int, pos: Vector2) -> void:
+	AudioManager.play_sfx("upgrade")
+	match drop_type:
+		"chip":
+			bonus_crit_chance = minf(0.55, bonus_crit_chance + 0.05)
+			bonus_drop_rate = minf(0.55, bonus_drop_rate + 0.05)
+			_sync_combat_crit()
+			_spawn_floating_text(pos, "暴击/爆率 +%d%%!" % val, Color(0.78, 0.5, 1.0))
+		"repair":
+			lives = mini(max_lives, lives + val)
+			if path_manager != null:
+				path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
+			_spawn_floating_text(pos, "体力恢复 +%d♥" % val, Color(0.35, 0.96, 0.58))
+		"stamina":
+			SaveService.add_stamina(val, true)
+			_spawn_floating_text(pos, "补充体力 +%d⚡" % val, Color(0.38, 1.0, 0.64))
+		"item_bomb", "item_freeze", "item_shield", "item_heal":
+			var iid := drop_type.trim_prefix("item_")
+			SaveService.add_item(iid, val)
+			var icfg := ConfigService.get_battle_item_config(iid)
+			_spawn_floating_text(pos, "获得 %s +%d!" % [str(icfg["name"]), val], Color(0.45, 0.88, 1.0))
+		_:
+			gold += val
+			_spawn_gold_popup(pos, val)
+	state_changed.emit()
+
+func _spawn_vfx_burst(pos: Vector2, color: Color, radius: float, count: int, life: float) -> void:
+	if not bool(SaveService.data.get("vfx_enabled", true)):
+		return
+	var layer := tower_combat_system.effect_layer if (tower_combat_system != null and tower_combat_system.effect_layer != null) else enemy_layer
+	if layer == null:
+		return
+	var vfx := VfxBurst.new()
+	vfx.position = pos
+	vfx.setup(color, radius, count, life)
+	layer.add_child(vfx)
+
 func _spawn_gold_popup(pos: Vector2, amount: int) -> void:
+	_spawn_floating_text(pos, "+%dg" % amount, Color(1.0, 0.88, 0.32, 1.0))
+
+func _spawn_floating_text(pos: Vector2, text: String, color: Color) -> void:
 	if enemy_layer == null:
 		return
 	var lbl := Label.new()
-	lbl.text = "+%dg" % amount
-	lbl.position = pos + Vector2(-18.0, -24.0)
-	lbl.modulate = Color(1.0, 0.88, 0.32, 1.0)
+	lbl.text = text
+	lbl.position = pos + Vector2(-20.0, -24.0)
+	lbl.modulate = color
 	lbl.add_theme_font_size_override("font_size", 13)
 	enemy_layer.add_child(lbl)
 	var tween := lbl.create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(lbl, "position:y", lbl.position.y - 24.0, 0.55).set_ease(Tween.EASE_OUT)
-	tween.tween_property(lbl, "modulate:a", 0.0, 0.55)
+	tween.tween_property(lbl, "position:y", lbl.position.y - 26.0, 0.6).set_ease(Tween.EASE_OUT)
+	tween.tween_property(lbl, "modulate:a", 0.0, 0.6)
 	tween.chain().tween_callback(lbl.queue_free)
 
 func _record_wave_clear() -> void:
+	var wave_bonus := int(SaveService.get_commander_bonuses()["wave_gold_bonus"])
+	if wave_bonus > 0:
+		gold += wave_bonus
 	if wave > best_wave:
 		best_wave = wave
 		SaveService.data["best_wave"] = best_wave
@@ -471,48 +846,82 @@ func _finish_battle(victory: bool) -> void:
 	var stars := 0
 	var awarded_coins := 0
 	var first_clear_reward := 0
+	var awarded_stamina := 0
+	var awarded_item_id := ""
 	var unlocked_level_id := 0
 	var next_level_id := 0
+	var is_hidden: bool = bool(level.get("is_hidden", false))
 
 	if victory:
 		AudioManager.play_sfx("victory")
-		var progress_map: Dictionary = save.get("level_progress", {})
-		var prev: Dictionary = progress_map.get(str(current_level_id), {})
-		var starting_lives := int(level["starting_lives"])
-		stars = 3 if lives >= starting_lives else (2 if lives >= ceili(starting_lives * 0.6) else 1)
-		var already_claimed: bool = prev.get("cleared", false) or prev.get("first_clear_claimed", false)
-		first_clear_reward = 0 if already_claimed else int(level["first_clear_coin_reward"])
-		awarded_coins = 50 + wave * 10 + first_clear_reward
-		save["coins"] = int(save.get("coins", 0)) + awarded_coins
-		progress_map[str(current_level_id)] = {
-			"best_stars": maxi(int(prev.get("best_stars", 0)), stars),
-			"cleared": true,
-			"first_clear_claimed": true,
-		}
-		save["level_progress"] = progress_map
+		SaveService.record_quest_stat("wins", 1)
+		if is_hidden:
+			SaveService.record_quest_stat("hidden_wins", 1)
+			ConfigService.roll_hidden_level()
+		var base_lives := int(level["starting_lives"])
+		stars = 3 if lives >= base_lives else (2 if lives >= ceili(base_lives * 0.6) else 1)
+		awarded_stamina = 2 + (3 if stars == 3 else 0) + (3 if is_hidden else 0) + (1 if all_obstacles_cleared else 0)
+		SaveService.add_stamina(awarded_stamina, true)
+		var item_keys := ["bomb", "freeze", "shield", "heal"]
+		awarded_item_id = item_keys[randi() % item_keys.size()]
+		SaveService.add_item(awarded_item_id, 1)
 
-		var next_lvl_num := current_level_id + 1
-		if next_lvl_num <= ConfigService.get_all_levels().size():
-			next_level_id = next_lvl_num
-			var unlocked: Array = save.get("unlocked_levels", [1])
-			if not (next_level_id in unlocked):
-				unlocked.append(next_level_id)
-				save["unlocked_levels"] = unlocked
-				unlocked_level_id = next_level_id
+		if not is_hidden:
+			var progress_map: Dictionary = save.get("level_progress", {})
+			var prev: Dictionary = progress_map.get(str(current_level_id), {})
+			var already_claimed: bool = prev.get("cleared", false) or prev.get("first_clear_claimed", false)
+			first_clear_reward = 0 if already_claimed else int(level["first_clear_coin_reward"])
+			awarded_coins = 50 + wave * 10 + first_clear_reward
+			save["coins"] = int(save.get("coins", 0)) + awarded_coins
+			progress_map[str(current_level_id)] = {
+				"best_stars": maxi(int(prev.get("best_stars", 0)), stars),
+				"cleared": true,
+				"first_clear_claimed": true,
+			}
+			save["level_progress"] = progress_map
+
+			var next_lvl_num := current_level_id + 1
+			if next_lvl_num <= ConfigService.get_all_levels().size():
+				next_level_id = next_lvl_num
+				var unlocked: Array = save.get("unlocked_levels", [1])
+				if not (next_level_id in unlocked):
+					unlocked.append(next_level_id)
+					save["unlocked_levels"] = unlocked
+					unlocked_level_id = next_level_id
+		else:
+			first_clear_reward = int(level.get("first_clear_coin_reward", 220))
+			awarded_coins = 80 + wave * 14 + first_clear_reward
+			save["coins"] = int(save.get("coins", 0)) + awarded_coins
 	else:
 		AudioManager.play_sfx("failure")
 
+	var gained_xp := kills * 4 + wave * 12 + (80 if victory else 0)
+	var xp_res := SaveService.add_commander_xp(gained_xp)
 	SaveService.save_data()
 	GameSession.set_result({
 		"result": "victory" if victory else "failure",
 		"level_id": current_level_id,
+		"level_name": str(level["name"]),
+		"is_hidden": is_hidden,
+		"guardian_name": str(_active_guardian.get("name", "地球宝宝")),
 		"reached_wave": wave,
 		"kills": kills,
 		"best_wave": int(save["best_wave"]),
 		"stars": stars,
 		"awarded_coins": awarded_coins,
 		"first_clear_reward": first_clear_reward,
+		"awarded_stamina": awarded_stamina,
+		"awarded_item_id": awarded_item_id,
 		"unlocked_level_id": unlocked_level_id,
 		"next_level_id": next_level_id,
+		"all_obstacles_cleared": all_obstacles_cleared,
+		"obstacle_growth_score": obstacle_growth_score,
+		"turret_growth_tier": turret_growth_tier,
+		"gained_xp": gained_xp,
+		"commander_old_level": xp_res["old_level"],
+		"commander_new_level": xp_res["new_level"],
+		"claimable_quests": SaveService.get_claimable_quest_count(),
 	})
-	get_tree().change_scene_to_file("res://scenes/ResultScene.tscn")
+	await get_tree().create_timer(0.65).timeout
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/ResultScene.tscn")

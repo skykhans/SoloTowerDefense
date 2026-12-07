@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="SoloTowerDefense"
+config/name="保卫地球 (Defend Earth)"
 run/main_scene="res://scenes/HomeScene.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
-config/icon="res://assets/textures/towers/tower-cannon-placeholder.png"
+config/icon="res://assets/textures/icon.png"
 
 [autoload]
 

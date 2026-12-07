@@ -8,6 +8,8 @@ const TEXTURE_MAP: Dictionary = {
 	"shield": "res://assets/textures/enemies/enemy-shield-placeholder.png",
 	"split": "res://assets/textures/enemies/enemy-split-placeholder.png",
 	"healer": "res://assets/textures/enemies/enemy-healer-placeholder.png",
+	"berserker": "res://assets/textures/enemies/enemy-heavy-placeholder.png",
+	"stealth": "res://assets/textures/enemies/enemy-fast-placeholder.png",
 	"boss": "res://assets/textures/enemies/enemy-boss-placeholder.png",
 }
 
@@ -33,6 +35,8 @@ var slow_factor: float = 1.0
 var slow_timer: float = 0.0
 var radius: float = 14.0
 var is_dead: bool = false
+var _walk_phase: float = 0.0
+var _base_sprite_scale: Vector2 = Vector2.ONE
 
 func setup(params: Dictionary) -> void:
 	enemy_type = params.get("enemy_type", "normal")
@@ -73,9 +77,18 @@ func _apply_visuals() -> void:
 		var tex_size := sprite.texture.get_size()
 		if tex_size.x > 0.0:
 			var s := target_diameter / tex_size.x
-			sprite.scale = Vector2(s, s)
-	sprite.modulate = Color.WHITE
+			_base_sprite_scale = Vector2(s, s)
+			sprite.scale = _base_sprite_scale
+	sprite.modulate = Color(0.65, 0.55, 1.0, 0.72) if enemy_type == "stealth" else (Color(1.0, 0.45, 0.25) if enemy_type == "berserker" else Color.WHITE)
 	queue_redraw()
+
+func _process(delta: float) -> void:
+	if is_dead or sprite == null:
+		return
+	_walk_phase += delta * (9.5 if slow_factor >= 1.0 else 5.0)
+	sprite.rotation = sin(_walk_phase) * 0.10
+	var squash := 1.0 + sin(_walk_phase * 2.0) * 0.07
+	sprite.scale = Vector2(_base_sprite_scale.x / squash, _base_sprite_scale.y * squash)
 
 func apply_damage(amount: float) -> void:
 	if is_dead or amount <= 0.0:
@@ -93,7 +106,8 @@ func apply_damage(amount: float) -> void:
 	queue_redraw()
 
 func apply_slow(factor: float, duration: float) -> void:
-	slow_factor = minf(slow_factor, factor)
+	var eff_factor := 1.0 - (1.0 - factor) * 0.5 if enemy_type == "stealth" else factor
+	slow_factor = minf(slow_factor, eff_factor)
 	slow_timer = maxf(slow_timer, duration)
 	if sprite != null:
 		sprite.modulate = Color(0.55, 0.88, 1.0) if slow_factor < 1.0 else Color.WHITE
@@ -112,7 +126,8 @@ func tick_support(dt: float) -> void:
 		heal_timer = maxf(0.0, heal_timer - dt)
 
 func get_current_speed() -> float:
-	return base_speed * slow_factor
+	var rage := 1.6 if (enemy_type == "berserker" and hp <= max_hp * 0.5) else 1.0
+	return base_speed * slow_factor * rage
 
 func can_heal() -> bool:
 	return heal_amount > 0.0 and heal_radius > 0.0 and heal_interval > 0.0
