@@ -38,6 +38,10 @@ var preview_valid: bool = false
 var preview_range: float = 0.0
 var preview_tex: Texture2D = null
 var quick_build_pos: Vector2 = Vector2.INF
+var _preview_valid_style: StyleBoxFlat
+var _preview_invalid_style: StyleBoxFlat
+var _qb_outer_style: StyleBoxFlat
+var _qb_inner_style: StyleBoxFlat
 
 func is_inside_grid(pos: Vector2) -> bool:
 	return pos.x >= MAP_MIN_X and pos.x <= MAP_MAX_X and pos.y >= MAP_MIN_Y and pos.y <= MAP_MAX_Y
@@ -197,12 +201,11 @@ func _draw() -> void:
 	if show_preview:
 		var border := Color("#49734a") if preview_valid else Color("#b75548")
 		var cell_rect := Rect2(hover_pos - Vector2(CELL_SIZE * 0.46, CELL_SIZE * 0.46), Vector2(CELL_SIZE * 0.92, CELL_SIZE * 0.92))
-		var cell := StyleBoxFlat.new()
-		cell.bg_color = Color(border, 0.22)
-		cell.border_color = border
-		cell.set_corner_radius_all(12)
-		cell.set_border_width_all(2)
-		draw_style_box(cell, cell_rect)
+		if preview_valid and _preview_valid_style == null:
+			_preview_valid_style = _make_cell_style(Color(Color("#49734a"), 0.22), Color("#49734a"), 12, 2)
+		elif not preview_valid and _preview_invalid_style == null:
+			_preview_invalid_style = _make_cell_style(Color(Color("#b75548"), 0.22), Color("#b75548"), 12, 2)
+		draw_style_box(_preview_valid_style if preview_valid else _preview_invalid_style, cell_rect)
 		if preview_range > 0.0:
 			draw_circle(hover_pos, preview_range, Color(border.r, border.g, border.b, 0.10))
 			draw_arc(hover_pos, preview_range, 0.0, TAU, 48, Color(border.r, border.g, border.b, 0.62), 2.0)
@@ -212,15 +215,16 @@ func _draw() -> void:
 	if quick_build_pos != Vector2.INF:
 		var box_sz := Vector2(CELL_SIZE * 0.88, CELL_SIZE * 0.88)
 		var cell_rect := Rect2(quick_build_pos - box_sz * 0.5, box_sz)
-		var outer := StyleBoxFlat.new()
-		outer.bg_color = Color(0.286, 0.451, 0.290, 0.24)
-		outer.border_color = Color("#3f5c3f")
-		outer.set_corner_radius_all(10)
-		outer.set_border_width_all(2)
-		draw_style_box(outer, cell_rect)
-		var inner := StyleBoxFlat.new()
-		inner.bg_color = Color(0, 0, 0, 0)
-		inner.border_color = Color(0.99, 0.94, 0.81, 0.88)
-		inner.set_corner_radius_all(8)
-		inner.set_border_width_all(1)
-		draw_style_box(inner, cell_rect.grow(-3.0))
+		if _qb_outer_style == null:
+			_qb_outer_style = _make_cell_style(Color(0.286, 0.451, 0.290, 0.24), Color("#3f5c3f"), 10, 2)
+			_qb_inner_style = _make_cell_style(Color(0, 0, 0, 0), Color(0.99, 0.94, 0.81, 0.88), 8, 1)
+		draw_style_box(_qb_outer_style, cell_rect)
+		draw_style_box(_qb_inner_style, cell_rect.grow(-3.0))
+
+func _make_cell_style(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_corner_radius_all(radius)
+	sb.set_border_width_all(border_w)
+	return sb

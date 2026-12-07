@@ -17,6 +17,8 @@ var _polyline := PackedVector2Array()
 var _shadow_poly := PackedVector2Array()
 var _decor_samples: Array[Dictionary] = []
 var _street_dashes: Array[PackedVector2Array] = []
+var _hp_badge_style: StyleBoxFlat
+var _shield_badge_style: StyleBoxFlat
 
 func load_path(path_id: String = "path-1", _chapter_id: int = 1, level_id: int = 1) -> void:
 	waypoints = ConfigService.get_waypoints(path_id)
@@ -203,20 +205,24 @@ func _draw() -> void:
 	draw_texture_rect(_guardian_tex, Rect2(goal - Vector2(33.0, 46.0), Vector2(66.0, 66.0)), false)
 
 	var badge_pos := goal + Vector2(-26.0, 22.0)
-	_draw_badge(Rect2(badge_pos, Vector2(52.0, 21.0)), Color("#fff1d7"), Color("#a66b4d"))
+	if _hp_badge_style == null:
+		_hp_badge_style = _make_badge_style(Color("#fff1d7"), Color("#a66b4d"))
+	draw_style_box(_hp_badge_style, Rect2(badge_pos, Vector2(52.0, 21.0)))
 	draw_texture_rect(HEART_TEX, Rect2(badge_pos + Vector2(3.0, 2.0), Vector2(17.0, 17.0)), false)
 	draw_string(ThemeDB.fallback_font, badge_pos + Vector2(22.0, 15.0), str(base_lives), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.42, 0.20, 0.12))
 
 	if base_max_shield > 0 or base_shield > 0:
 		var s_pos := goal + Vector2(-25.0, -61.0)
-		_draw_badge(Rect2(s_pos, Vector2(50.0, 19.0)), Color("#e4f0f1"), Color("#658ba1"))
+		if _shield_badge_style == null:
+			_shield_badge_style = _make_badge_style(Color("#e4f0f1"), Color("#658ba1"))
+		draw_style_box(_shield_badge_style, Rect2(s_pos, Vector2(50.0, 19.0)))
 		draw_texture_rect(SHIELD_TEX, Rect2(s_pos + Vector2(3.0, 1.5), Vector2(15.0, 15.0)), false)
 		draw_string(ThemeDB.fallback_font, s_pos + Vector2(21.0, 14.0), str(base_shield), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.12, 0.32, 0.54))
 
-func _draw_badge(rect: Rect2, fill: Color, edge: Color) -> void:
+func _make_badge_style(fill: Color, edge: Color) -> StyleBoxFlat:
 	var badge := StyleBoxFlat.new()
 	badge.bg_color = fill
 	badge.border_color = edge
 	badge.set_border_width_all(2)
 	badge.set_corner_radius_all(10)
-	draw_style_box(badge, rect)
+	return badge

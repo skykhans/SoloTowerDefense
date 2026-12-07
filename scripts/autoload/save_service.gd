@@ -34,8 +34,6 @@ func create_default_save() -> Dictionary:
 		"stamina_last_ts": now_ts,
 		"coins": 0,
 		"gems": 0,
-		"commander_xp": 0,
-		"commander_level": 1,
 		"unlocked_towers": ["rapid", "cannon", "frost"],
 		"unlocked_modules": ["crit_lens"],
 		"equipped_module": "crit_lens",
@@ -55,7 +53,9 @@ func create_default_save() -> Dictionary:
 		"hidden_discovered": true,
 		"tutorial_completed": false,
 		"audio_enabled": true,
+		"bgm_enabled": true,
 		"sfx_volume": 0.8,
+		"bgm_volume": 0.45,
 		"auto_wave_enabled": true,
 		"show_crit_text": true,
 		"vfx_enabled": true,
@@ -89,9 +89,12 @@ func load_save() -> Dictionary:
 		data["selected_level"] = int(data.get("selected_level", 1))
 		data["coins"] = int(data.get("coins", 0))
 		data["gems"] = int(data.get("gems", 0))
-		data["commander_xp"] = int(data.get("commander_xp", 0))
-		data["commander_level"] = maxi(1, int(data.get("commander_level", 1)))
+		data.erase("commander_xp")
+		data.erase("commander_level")
+		data["audio_enabled"] = bool(data.get("audio_enabled", true))
+		data["bgm_enabled"] = bool(data.get("bgm_enabled", true))
 		data["sfx_volume"] = clampf(float(data.get("sfx_volume", 0.8)), 0.0, 1.0)
+		data["bgm_volume"] = clampf(float(data.get("bgm_volume", 0.45)), 0.0, 1.0)
 		data["auto_wave_enabled"] = bool(data.get("auto_wave_enabled", true))
 		data["show_crit_text"] = bool(data.get("show_crit_text", true))
 		data["vfx_enabled"] = bool(data.get("vfx_enabled", true))
@@ -103,6 +106,19 @@ func load_save() -> Dictionary:
 		if not ConfigService.GUARDIANS.has(str(data.get("selected_guardian", "earth"))):
 			data["selected_guardian"] = "earth"
 		data["unlocked_guardians"] = ["earth", "titan", "paladin", "ace"]
+		var raw_mods: Array = data.get("unlocked_modules", ["crit_lens"])
+		var norm_mods: Array[String] = []
+		for mk in raw_mods:
+			var m_id := str(mk)
+			if ConfigService.MODULES.has(m_id) and not (m_id in norm_mods):
+				norm_mods.append(m_id)
+		if not ("crit_lens" in norm_mods):
+			norm_mods.push_front("crit_lens")
+		data["unlocked_modules"] = norm_mods
+		var eq_mod := str(data.get("equipped_module", "crit_lens"))
+		if not (eq_mod in norm_mods):
+			eq_mod = "crit_lens"
+		data["equipped_module"] = eq_mod
 		var raw_items: Dictionary = data.get("battle_items", {})
 		var norm_items := {"bomb": 5, "freeze": 5, "shield": 5, "heal": 5}
 		for ik in norm_items.keys():
@@ -153,36 +169,6 @@ func get_total_stars() -> int:
 	for key in progress_map.keys():
 		total += int(progress_map[key].get("best_stars", 0))
 	return total
-
-func get_xp_for_next_level(level: int) -> int:
-	return 100 + (level - 1) * 80
-
-func add_commander_xp(amount: int) -> Dictionary:
-	var old_level := maxi(1, int(data.get("commander_level", 1)))
-	var xp := int(data.get("commander_xp", 0)) + maxi(0, amount)
-	var lvl := old_level
-	while lvl < 20 and xp >= get_xp_for_next_level(lvl):
-		xp -= get_xp_for_next_level(lvl)
-		lvl += 1
-	data["commander_xp"] = xp
-	data["commander_level"] = lvl
-	save_data()
-	return {"old_level": old_level, "new_level": lvl, "xp": xp, "next_xp": get_xp_for_next_level(lvl)}
-
-func get_commander_bonuses() -> Dictionary:
-	var lvl := maxi(1, int(data.get("commander_level", 1)))
-	var step := lvl - 1
-	return {
-		"level": lvl,
-		"damage_mult": 1.0 + float(step) * 0.04,
-		"start_gold_bonus": step * 10,
-		"gold_gain_mult": 1.0 + float(step) * 0.05,
-		"crit_bonus": float(step) * 0.01,
-		"wave_gold_bonus": 15 if lvl >= 2 else 0,
-		"cd_mult": 0.80 if lvl >= 3 else 1.0,
-		"crit_mult_bonus": 0.30 if lvl >= 5 else 0.0,
-		"drop_bonus": 0.10 if lvl >= 7 else 0.0,
-	}
 
 func get_recommended_level_id(levels: Array[Dictionary]) -> int:
 	var unlocked: Array = data.get("unlocked_levels", [1])
@@ -248,30 +234,18 @@ func consume_stamina(cost: int = STAGE_ENTRY_COST) -> bool:
 	stamina_changed.emit(cur, MAX_STAMINA, get_stamina_countdown_secs())
 	return true
 
-func add_stamina(amount: int, allow_overflow: bool = false) -> int:
-	if amount <= 0:
-		return get_stamina()
-	_sync_stamina_regen(false)
-	var cap := 150 if allow_overflow else MAX_STAMINA
-	var cur := mini(cap, int(data.get("stamina", INITIAL_STAMINA)) + amount)
-	data["stamina"] = cur
-	if cur >= MAX_STAMINA:
-		data["stamina_last_ts"] = int(Time.get_unix_time_from_system())
-	save_data()
-	stamina_changed.emit(cur, MAX_STAMINA, get_stamina_countdown_secs())
-	return cur
-
 func get_item_count(item_id: String) -> int:
 	var items: Dictionary = data.get("battle_items", {})
 	return maxi(0, int(items.get(item_id, 0)))
 
-func add_item(item_id: String, amount: int = 1) -> void:
+func add_item(item_id: String, amount: int = 1, save_now: bool = true) -> void:
 	if amount <= 0:
 		return
 	var items: Dictionary = data.get("battle_items", {})
 	items[item_id] = maxi(0, int(items.get(item_id, 0))) + amount
 	data["battle_items"] = items
-	save_data()
+	if save_now:
+		save_data()
 
 func consume_item(item_id: String, amount: int = 1) -> bool:
 	var items: Dictionary = data.get("battle_items", {})
@@ -332,18 +306,12 @@ func claim_quest_reward(quest_id: String) -> Dictionary:
 		var st := get_quest_status(q)
 		if not st.get("ready", false):
 			return {}
-		var reward_stam := int(q.get("reward_stamina", 0))
 		var reward_coins := int(q.get("reward_coins", 0))
-		var reward_xp := int(q.get("reward_xp", 0))
 		var reward_items: Dictionary = q.get("reward_items", {})
-		if reward_stam > 0:
-			add_stamina(reward_stam, true)
 		if reward_coins > 0:
 			data["coins"] = int(data.get("coins", 0)) + reward_coins
-		if reward_xp > 0:
-			add_commander_xp(reward_xp)
 		for ik in reward_items.keys():
-			add_item(str(ik), int(reward_items[ik]))
+			add_item(str(ik), int(reward_items[ik]), false)
 		if bool(st.get("repeatable", false)):
 			var stat_key := str(q["stat"])
 			var qs: Dictionary = data.get("quest_stats", {})

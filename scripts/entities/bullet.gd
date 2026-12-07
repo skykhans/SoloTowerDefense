@@ -28,6 +28,7 @@ var tier_level: int = 1
 var _trail_style: StringName
 var _trail_color: Color
 var _body_size: float
+static var _proj_tex_cache: Dictionary = {}
 
 func setup(params: Dictionary) -> void:
 	position = params.get("position", Vector2.ZERO)
@@ -54,7 +55,9 @@ func setup(params: Dictionary) -> void:
 		ready.connect(_apply_visuals, CONNECT_ONE_SHOT)
 
 func _apply_visuals() -> void:
-	sprite.texture = load("res://assets/textures/effects/projectiles/%s.png" % source_tower_type)
+	if not _proj_tex_cache.has(source_tower_type):
+		_proj_tex_cache[source_tower_type] = load("res://assets/textures/effects/projectiles/%s.png" % source_tower_type)
+	sprite.texture = _proj_tex_cache[source_tower_type]
 	_trail_style = TRAIL_STYLE[source_tower_type]
 	_trail_color = ConfigService.get_tower_config(source_tower_type)["color"]
 	_body_size = (18.0 if splash_radius > 0.0 else 14.0) + (tier_level - 1) * 5.0

@@ -4,6 +4,30 @@ extends Node2D
 signal obstacle_hit(pos: Vector2, damage: float)
 signal crit_landed(pos: Vector2, damage: int)
 
+class _ChainBeam extends Node2D:
+	var points: PackedVector2Array
+	var beam_color: Color
+	var _elapsed: float = 0.0
+	const DURATION := 0.16
+
+	func _init(pts: PackedVector2Array, col: Color) -> void:
+		points = pts
+		beam_color = col
+
+	func _process(delta: float) -> void:
+		_elapsed += delta
+		if _elapsed >= DURATION:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		if points.size() < 2:
+			return
+		var a := clampf(1.0 - (_elapsed / DURATION), 0.0, 1.0)
+		draw_polyline(points, Color(beam_color.r, beam_color.g, beam_color.b, a * 0.85), 4.0, true)
+		draw_polyline(points, Color(1.0, 0.96, 0.82, a), 1.6, true)
+
 const BULLET_SCENE := preload("res://scenes/entities/Bullet.tscn")
 const HIT_EFFECT_SCENE := preload("res://scenes/entities/HitEffect.tscn")
 
@@ -113,8 +137,7 @@ func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 			var dist_obs := diff_obs.length()
 			var step_obs := bullet.speed * dt
 			if dist_obs <= step_obs:
-				var cfg := ConfigService.get_tower_config(bullet.source_tower_type)
-				_spawn_hit_effect(bullet.obstacle_pos, cfg["color"], 14.0 + bullet.tier_level * 5.0)
+				_spawn_hit_effect(bullet.obstacle_pos, bullet._trail_color, 14.0 + bullet.tier_level * 5.0)
 				AudioManager.play_sfx("hit")
 				obstacle_hit.emit(bullet.obstacle_pos, float(bullet.damage) * bullet.obstacle_mult)
 				bullet.queue_free()
@@ -144,12 +167,13 @@ func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 			if target.shield_hp > 0.0:
 				impact_damage = roundi(float(final_dmg) * bullet.shield_mult)
 			target.apply_damage(impact_damage)
-			var cfg := ConfigService.get_tower_config(bullet.source_tower_type)
-			_spawn_hit_effect(target.position, cfg["color"], maxf(14.0 + bullet.tier_level * 5.0, bullet.splash_radius))
+			_spawn_hit_effect(target.position, bullet._trail_color, maxf(14.0 + bullet.tier_level * 5.0, bullet.splash_radius))
 			if is_crit:
 				crit_landed.emit(target.position, impact_damage)
 				_spawn_critical_flash(target.position, bullet.tier_level)
-			AudioManager.play_sfx("hit")
+				AudioManager.play_sfx("crit")
+			else:
+				AudioManager.play_sfx("hit")
 			if bullet.slow_factor < 1.0:
 				target.apply_slow(bullet.slow_factor, bullet.slow_duration)
 			if bullet.splash_radius > 0.0:
@@ -164,31 +188,52 @@ func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 		bullet.position += dir * step
 		bullet.rotation = dir.angle()
 
+func _is_better_target(a: Enemy, b: Enemy, mode: String) -> bool:
+	match mode:
+		"lowest_hp":
+			return a.hp < b.hp
+		"highest_hp":
+			return a.hp > b.hp
+		_:
+			if a.waypoint_index != b.waypoint_index:
+				return a.waypoint_index > b.waypoint_index
+			if path_manager != null:
+				var wp: Variant = path_manager.get_waypoint(a.waypoint_index)
+				if wp != null:
+					var wp_vec: Vector2 = wp
+					return a.position.distance_squared_to(wp_vec) < b.position.distance_squared_to(wp_vec)
+			return a.position.x > b.position.x
+
 func _pick_targets(tower: Tower, enemies: Array[Enemy], max_count: int) -> Array[Enemy]:
-	var candidates: Array[Enemy] = []
+	var out: Array[Enemy] = []
 	var range_sq := tower.attack_range * tower.attack_range
+	if is_instance_valid(priority_enemy) and not priority_enemy.is_dead and tower.position.distance_squared_to(priority_enemy.position) <= range_sq:
+		if max_count <= 1:
+			out.append(priority_enemy)
+			return out
+	var candidates: Array[Enemy] = []
+	var best_single: Enemy = null
 	for enemy in enemies:
 		if is_instance_valid(enemy) and not enemy.is_dead and tower.position.distance_squared_to(enemy.position) <= range_sq:
-			candidates.append(enemy)
+			if max_count <= 1:
+				if best_single == null or _is_better_target(enemy, best_single, tower.target_mode):
+					best_single = enemy
+			else:
+				candidates.append(enemy)
+	if max_count <= 1:
+		if best_single != null:
+			out.append(best_single)
+		return out
 	if candidates.is_empty():
-		return []
+		return out
 	candidates.sort_custom(func(a: Enemy, b: Enemy) -> bool:
-		match tower.target_mode:
-			"lowest_hp":
-				return a.hp < b.hp
-			"highest_hp":
-				return a.hp > b.hp
-			_:
-				if a.waypoint_index != b.waypoint_index:
-					return a.waypoint_index > b.waypoint_index
-				return a.position.x > b.position.x
+		return _is_better_target(a, b, tower.target_mode)
 	)
 	if is_instance_valid(priority_enemy) and not priority_enemy.is_dead:
 		var p_idx := candidates.find(priority_enemy)
 		if p_idx > 0:
 			candidates.remove_at(p_idx)
 			candidates.push_front(priority_enemy)
-	var out: Array[Enemy] = []
 	for i in range(maxi(1, max_count)):
 		out.append(candidates[i % candidates.size()])
 	return out
@@ -206,6 +251,7 @@ func _apply_splash_damage(primary: Enemy, enemies: Array[Enemy], radius: float, 
 func _apply_chain_laser(primary: Enemy, enemies: Array[Enemy], max_bounces: int, chain_dmg: int) -> void:
 	var last_pos := primary.position
 	var hit_list: Array[Enemy] = [primary]
+	var beam_pts := PackedVector2Array([last_pos])
 	var max_dist_sq := 155.0 * 155.0
 	for _b in range(max_bounces):
 		var best: Enemy = null
@@ -221,11 +267,14 @@ func _apply_chain_laser(primary: Enemy, enemies: Array[Enemy], max_bounces: int,
 			break
 		best.apply_damage(chain_dmg)
 		_spawn_hit_effect(best.position, Color("#b69ab6"), 23.0)
+		beam_pts.append(best.position)
 		hit_list.append(best)
 		last_pos = best.position
+	if beam_pts.size() >= 2 and effect_layer != null and bool(SaveService.data.get("vfx_enabled", true)):
+		effect_layer.add_child(_ChainBeam.new(beam_pts, Color("#b69ab6")))
 
 func _spawn_hit_effect(pos: Vector2, color: Color, ring_radius: float) -> void:
-	if effect_layer == null:
+	if effect_layer == null or not bool(SaveService.data.get("vfx_enabled", true)):
 		return
 	var fx: HitEffect = HIT_EFFECT_SCENE.instantiate()
 	fx.position = pos

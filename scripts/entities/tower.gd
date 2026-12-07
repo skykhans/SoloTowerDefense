@@ -42,9 +42,12 @@ var shield_mult: float = 1.0
 var splash_slow: bool = false
 var obstacle_mult: float = 1.0
 var _aura_phase: float = 0.0
+var _upgrade_pulse: float = 0.0
 var is_aura_paused: bool = false
+var is_overclocked: bool = false
 var _resting_scale: Vector2
 var _firing_tween: Tween
+static var _tier_tex_cache: Dictionary = {}
 
 func setup(params: Dictionary) -> void:
 	tower_id = params.get("tower_id", "")
@@ -65,7 +68,7 @@ func setup(params: Dictionary) -> void:
 	shot_count = 1
 	chain_hits = 0
 	shield_mult = 1.0
-	splash_slow = false
+	splash_slow = bool(params.get("splash_slow", false))
 	obstacle_mult = 1.0
 	_aura_phase = 0.0
 	position = params.get("position", Vector2.ZERO)
@@ -76,12 +79,23 @@ func setup(params: Dictionary) -> void:
 		ready.connect(_apply_visuals, CONNECT_ONE_SHOT)
 
 func _process(delta: float) -> void:
-	if level >= 2 and not is_aura_paused:
-		_aura_phase += delta * (1.1 if level == 2 else 1.8)
+	if is_aura_paused:
+		return
+	var redraw := false
+	if level >= 2 or is_overclocked:
+		_aura_phase += delta * ((1.1 if level == 2 else 1.8) * (1.35 if is_overclocked else 1.0))
+		redraw = true
+	if upgrade_ready:
+		_upgrade_pulse += delta * 4.5
+		redraw = true
+	if redraw:
 		queue_redraw()
 
 func _apply_visuals() -> void:
-	turret_sprite.texture = load(get_tier_texture_path(tower_type, level))
+	var tpath := get_tier_texture_path(tower_type, level)
+	if not _tier_tex_cache.has(tpath):
+		_tier_tex_cache[tpath] = load(tpath)
+	turret_sprite.texture = _tier_tex_cache[tpath]
 	var visual_size := 47.0 + 12.0 * (level - 1)
 	_resting_scale = Vector2.ONE * visual_size / turret_sprite.texture.get_width()
 	if _firing_tween and _firing_tween.is_valid():
@@ -120,7 +134,7 @@ func mark_fired(target_pos: Vector2) -> void:
 
 func get_upgrade_cost() -> int:
 	var level_step := level - 1
-	return roundi(spent_gold * 0.28 + 26.0 + level_step * 28.0)
+	return roundi(spent_gold * 0.36 + 38.0 + level_step * 38.0)
 
 func get_sell_value() -> int:
 	return roundi(spent_gold * 0.7)
@@ -144,79 +158,115 @@ func upgrade(cost: int) -> void:
 			elif level == 3:
 				shot_count = 2
 				crit_chance = minf(0.75, crit_chance + 0.12)
-		"cannon", "artillery":
+		"cannon":
 			damage = roundi(damage * 1.38 + 8.0)
 			attack_range += 12.0
 			fire_interval = maxf(0.72, fire_interval * 0.92)
 			projectile_speed += 16.0
 			if level == 2:
-				splash_radius = maxf(splash_radius + 14.0, 58.0)
-				shield_mult = 2.0
-			elif level == 3:
-				splash_radius = maxf(splash_radius + 18.0, 78.0)
+				splash_radius = maxf(splash_radius + 16.0, 64.0)
 				shield_mult = 2.2
+			elif level == 3:
+				splash_radius = maxf(splash_radius + 18.0, 82.0)
+				shield_mult = 2.4
 				splash_slow = true
-				slow_factor = 0.65
-				slow_duration = 1.0
-				obstacle_mult = 1.45
-		"frost":
-			damage = roundi(damage * 1.25 + 3.0)
-			attack_range += 14.0
-			fire_interval = maxf(0.60, fire_interval * 0.90)
-			slow_factor = maxf(0.34, slow_factor - 0.10)
-			slow_duration += 0.35
-			projectile_speed += 20.0
+				slow_factor = 0.68
+				slow_duration = 1.3
+				obstacle_mult = 1.50
+		"artillery":
+			damage = roundi(damage * 1.42 + 12.0)
+			attack_range += 16.0
+			fire_interval = maxf(1.10, fire_interval * 0.93)
+			projectile_speed += 14.0
+			crit_multiplier += 0.20
 			if level == 2:
-				splash_radius = 48.0
+				splash_radius = maxf(splash_radius + 20.0, 82.0)
+				shield_mult = 1.8
+				obstacle_mult = 1.50
+				slow_factor = maxf(0.60, slow_factor - 0.08)
+			elif level == 3:
+				splash_radius = maxf(splash_radius + 20.0, 102.0)
+				shield_mult = 2.2
+				obstacle_mult = 1.80
+				slow_factor = maxf(0.54, slow_factor - 0.08)
+				slow_duration = 1.5
+		"frost":
+			damage = roundi(damage * 1.22 + 2.0)
+			attack_range += 14.0
+			fire_interval = maxf(0.50, fire_interval * 0.88)
+			slow_factor = maxf(0.32, slow_factor - 0.08)
+			slow_duration += 0.45
+			projectile_speed += 22.0
+			if level == 2:
+				splash_radius = 54.0
 				splash_slow = true
 			elif level == 3:
-				splash_radius = 74.0
+				splash_radius = 78.0
 				splash_slow = true
 				shot_count = 2
 		"burst":
 			damage = roundi(damage * 1.24 + 2.0)
 			attack_range += 8.0
-			fire_interval = maxf(0.14, fire_interval * 0.88)
-			projectile_speed += 20.0
+			fire_interval = maxf(0.13, fire_interval * 0.86)
+			projectile_speed += 22.0
 			if level == 2:
-				crit_multiplier += 0.25
+				crit_chance = minf(0.75, crit_chance + 0.06)
+				crit_multiplier += 0.30
 			elif level == 3:
 				shot_count = 3
+				crit_multiplier += 0.25
 		"sniper":
-			damage = roundi(damage * 1.35 + 12.0)
-			attack_range += 18.0
-			fire_interval = maxf(1.0, fire_interval * 0.92)
-			projectile_speed += 35.0
+			damage = roundi(damage * 1.38 + 14.0)
+			attack_range += 20.0
+			fire_interval = maxf(1.05, fire_interval * 0.92)
+			projectile_speed += 40.0
 			if level == 2:
-				crit_chance = minf(0.75, crit_chance + 0.12)
-				crit_multiplier += 0.35
+				crit_chance = minf(0.80, crit_chance + 0.14)
+				crit_multiplier += 0.45
 			elif level == 3:
 				chain_hits = 2
 				crit_chance = minf(0.85, crit_chance + 0.14)
-				crit_multiplier += 0.40
+				crit_multiplier += 0.50
 		"ufo":
-			damage = roundi(damage * 1.32 + 10.0)
-			attack_range += 16.0
-			fire_interval *= 0.88
-			splash_radius += 13.0
-			slow_factor -= 0.10
-			slow_duration += 0.3
-			crit_chance += 0.07
+			damage = roundi(damage * 1.28 + 8.0)
+			attack_range += 15.0
+			fire_interval = maxf(0.50, fire_interval * 0.88)
+			splash_radius += 16.0
+			slow_factor = maxf(0.30, slow_factor - 0.10)
+			slow_duration += 0.4
+			crit_chance = minf(0.85, crit_chance + 0.06)
 			splash_slow = true
-			if level == 3:
-				chain_hits = 2
-		"mortar", "space_carrier":
-			damage = roundi(damage * 1.30 + 10.0)
+			if level == 2:
+				chain_hits = 1
+			elif level == 3:
+				chain_hits = 3
+		"mortar":
+			damage = roundi(damage * 1.28 + 9.0)
 			attack_range += 12.0
-			fire_interval = maxf(0.95, fire_interval * 0.92)
+			fire_interval = maxf(0.92, fire_interval * 0.92)
 			projectile_speed += 14.0
 			if level == 2:
-				splash_radius = maxf(splash_radius + 18.0, 88.0)
-				crit_chance = minf(0.65, crit_chance + 0.06)
+				splash_radius = maxf(splash_radius + 16.0, 92.0)
+				slow_factor = maxf(0.64, slow_factor - 0.08)
+				crit_chance = minf(0.65, crit_chance + 0.05)
 			elif level == 3:
-				splash_radius = maxf(splash_radius + 20.0, 108.0)
+				splash_radius = maxf(splash_radius + 20.0, 112.0)
 				shot_count = 2
 				obstacle_mult = 1.60
+		"space_carrier":
+			damage = roundi(damage * 1.36 + 14.0)
+			attack_range += 16.0
+			fire_interval = maxf(0.82, fire_interval * 0.90)
+			projectile_speed += 20.0
+			crit_chance = minf(0.75, crit_chance + 0.08)
+			crit_multiplier += 0.22
+			if level == 2:
+				splash_radius = maxf(splash_radius + 12.0, 90.0)
+				shot_count = 2
+			elif level == 3:
+				splash_radius = maxf(splash_radius + 16.0, 106.0)
+				shot_count = 3
+				crit_multiplier += 0.28
 	_apply_visuals()
 	if turret_sprite != null:
 		var base_s := turret_sprite.scale
@@ -240,11 +290,11 @@ func get_tier_trait_label() -> String:
 		"mortar":
 			return "大域轰炸" if level == 1 else ("燃烧溅射" if level == 2 else "★ 双舰洗地/拆障")
 		"artillery":
-			return ["范围重击", "扩大溅射·破盾", "攻城震荡"][level - 1]
+			return ["范围重击", "扩大溅射·破盾", "★ 攻城震荡"][level - 1]
 		"space_carrier":
-			return ["舰载轰炸", "广域爆破", "双机强袭"][level - 1]
+			return ["舰载轰炸", "广域爆破", "★ 双机强袭"][level - 1]
 		"ufo":
-			return ["减速脉冲", "广域减速", "跳跃脉冲"][level - 1]
+			return ["减速脉冲", "广域减速", "★ 跳跃脉冲"][level - 1]
 	return ""
 
 func set_selected(selected: bool) -> void:
@@ -254,6 +304,13 @@ func set_selected(selected: bool) -> void:
 func set_upgrade_ready(ready_state: bool) -> void:
 	if upgrade_ready != ready_state:
 		upgrade_ready = ready_state
+		if not upgrade_ready:
+			_upgrade_pulse = 0.0
+		queue_redraw()
+
+func set_overclocked(active: bool) -> void:
+	if is_overclocked != active:
+		is_overclocked = active
 		queue_redraw()
 
 func cycle_target_mode() -> void:
@@ -288,6 +345,14 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, attack_range, 0.0, TAU, 64, Color(0.25, 0.51, 0.47, 0.76), 2.0, true)
 		draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 32, Color("#fff1cc"), 2.5, true)
 	if upgrade_ready:
-		var mark := Vector2(20.0, -20.0)
-		draw_circle(mark, 5.5, Color("#526f44"), true, -1.0, true)
-		draw_polyline(PackedVector2Array([mark + Vector2(-2.5, 1.0), mark + Vector2(0.0, -1.5), mark + Vector2(2.5, 1.0)]), Color("#fff1cc"), 1.2, true)
+		var pulse := 0.5 + 0.5 * sin(_upgrade_pulse)
+		draw_arc(Vector2.ZERO, 26.5, 0.0, TAU, 28, Color(0.45, 0.84, 0.42, 0.42 + pulse * 0.42), 2.2, true)
+		var bob := sin(_upgrade_pulse) * 2.5
+		var mark := Vector2(21.0, -21.0 + bob)
+		draw_circle(mark + Vector2(0.0, 1.8), 9.8, Color(0.14, 0.10, 0.07, 0.32), true, -1.0, true)
+		draw_circle(mark, 9.8, Color("#fff7d6"), true, -1.0, true)
+		draw_circle(mark, 8.0, Color("#498b44"), true, -1.0, true)
+		draw_polyline(PackedVector2Array([mark + Vector2(-4.0, 3.2), mark + Vector2(0.0, -0.6), mark + Vector2(4.0, 3.2)]), Color("#fff7d6"), 2.0, true)
+		draw_polyline(PackedVector2Array([mark + Vector2(-4.0, -0.4), mark + Vector2(0.0, -4.2), mark + Vector2(4.0, -0.4)]), Color("#fff7d6"), 2.0, true)
+	if is_overclocked:
+		draw_arc(Vector2.ZERO, 35.0, -_aura_phase, -_aura_phase + PI * 1.1, 20, Color(0.45, 0.90, 1.0, 0.75), 2.0, true)

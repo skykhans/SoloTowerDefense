@@ -2,8 +2,7 @@ extends Control
 
 const Icons := preload("res://scripts/ui/ui_icons.gd")
 const CHAPTER_PREVIEWS := [1, 8, 12, 18, 24, 30]
-const STAGE_POSITIONS := [Vector2(50, 61), Vector2(222, 37), Vector2(400, 55), Vector2(578, 30), Vector2(750, 54)]
-const STAGE_BUTTON_SIZE := Vector2(62, 62)
+const STAGE_CARD_SIZE := Vector2(192, 244)
 const MODULE_ICONS := {
 	"crit_lens": "res://assets/textures/ui/icon_crit.png",
 	"lucky_radar": "res://assets/textures/ui/icon_drop.png",
@@ -19,11 +18,11 @@ const MODULE_ICONS := {
 @onready var coins_label: Label = %CoinsLabel
 @onready var codex_button: Button = %CodexButton
 @onready var quests_button: Button = %QuestsButton
+@onready var settings_button: Button = %SettingsButton
 @onready var audio_button: Button = %AudioButton
 @onready var reset_button: Button = %ResetButton
 @onready var quick_start_button: Button = %QuickStartButton
 @onready var prev_chapter_button: Button = %PrevChapterButton
-@onready var chapter_title_label: Label = %ChapterTitleLabel
 @onready var next_chapter_button: Button = %NextChapterButton
 @onready var stamina_label: Label = %StaminaLabel
 @onready var summary_label: Label = %SummaryLabel
@@ -51,26 +50,53 @@ const MODULE_ICONS := {
 @onready var close_quests_button: Button = %CloseQuestsButton
 @onready var quests_list: VBoxContainer = %QuestsList
 
+@onready var settings_overlay: ColorRect = %SettingsOverlay
+@onready var close_settings_button: Button = %CloseSettingsButton
+@onready var done_settings_button: Button = %DoneSettingsButton
+@onready var home_bgm_mute_button: Button = %HomeBgmMuteButton
+@onready var home_bgm_slider: HSlider = %HomeBgmSlider
+@onready var home_bgm_value_label: Label = %HomeBgmValueLabel
+@onready var home_sfx_mute_button: Button = %HomeSfxMuteButton
+@onready var home_sfx_slider: HSlider = %HomeSfxSlider
+@onready var home_sfx_value_label: Label = %HomeSfxValueLabel
+@onready var home_auto_wave_button: Button = %HomeAutoWaveButton
+@onready var home_default_speed_button: Button = %HomeDefaultSpeedButton
+@onready var home_crit_text_button: Button = %HomeCritTextButton
+@onready var home_vfx_button: Button = %HomeVfxButton
+
 var _chapter_idx: int = 0
 var _preview_level: int = 1
 var _chapter_stages: Dictionary = {}
+var _stage_card_badges: Dictionary = {}
 var _codex_tab: String = "towers"
 var _codex_index: int = 0
 var _codex_tower_tier: int = 1
 var _toast_timer: float = 0.0
+var _reset_confirm_timer: float = 0.0
+var _syncing_settings: bool = false
+var _last_sfx_preview_msec: int = 0
 
 func _ready() -> void:
 	_preview_level = int(SaveService.data.get("selected_level", 1))
 	if _preview_level == 101:
 		_preview_level = int(ConfigService.get_hidden_level()["bg_level_id"])
-	_chapter_idx = int(ConfigService.get_level_config(_preview_level)["chapter_id"]) - 1
+	_chapter_idx = int((clampi(_preview_level, 1, 30) - 1) / 5)
 
 	%LoadoutButton.pressed.connect(func(): loadout_overlay.visible = true)
 	%CloseLoadoutButton.pressed.connect(func(): loadout_overlay.visible = false)
-	_build_stage_tracks()
-	_apply_stage_circle_styles()
+	settings_button.pressed.connect(_open_settings)
+	close_settings_button.pressed.connect(func(): settings_overlay.visible = false)
+	done_settings_button.pressed.connect(func(): settings_overlay.visible = false)
+	home_bgm_mute_button.pressed.connect(_on_bgm_mute_toggled)
+	home_bgm_slider.value_changed.connect(_on_bgm_slider_changed)
+	home_sfx_mute_button.pressed.connect(_on_sfx_mute_toggled)
+	home_sfx_slider.value_changed.connect(_on_sfx_slider_changed)
+	home_auto_wave_button.pressed.connect(_on_home_auto_wave_toggled)
+	home_default_speed_button.pressed.connect(_on_home_default_speed_cycled)
+	home_crit_text_button.pressed.connect(_on_home_crit_text_toggled)
+	home_vfx_button.pressed.connect(_on_home_vfx_toggled)
 	_configure_action_icons()
-	Icons.set_value(start_button, "")
+	Icons.set_value(start_button, "开始挑战")
 	start_button.pressed.connect(func(): _launch_stage(_preview_level))
 	prev_chapter_button.pressed.connect(func(): _switch_chapter(-1))
 	next_chapter_button.pressed.connect(func(): _switch_chapter(1))
@@ -95,124 +121,14 @@ func _ready() -> void:
 	_refresh()
 	_refresh_chapter()
 
-func _build_stage_tracks() -> void:
-	# Render connecting segments with a GPU-filtered cross-section texture so angled lines have zero jaggies
-	var route := get_node_or_null("StageRoute") as Control
-	if route == null or STAGE_POSITIONS.size() < 2:
-		return
-	var edge_base: Line2D = %TrackEdge
-	var fill_base: Line2D = %Track
-	edge_base.visible = false
-	fill_base.visible = false
-	var tex := _build_track_cross_section_texture(fill_base.default_color, edge_base.default_color)
-	var insert_idx := stage_row.get_index()
-	for i in range(STAGE_POSITIONS.size() - 1):
-		var a: Vector2 = STAGE_POSITIONS[i]
-		var b: Vector2 = STAGE_POSITIONS[i + 1]
-		var dir := (b - a).normalized()
-		var seg := Line2D.new()
-		seg.width = 14.0
-		seg.default_color = Color.WHITE
-		seg.texture = tex
-		seg.texture_mode = Line2D.LINE_TEXTURE_STRETCH
-		seg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		seg.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
-		seg.begin_cap_mode = Line2D.LINE_CAP_NONE
-		seg.end_cap_mode = Line2D.LINE_CAP_NONE
-		seg.points = PackedVector2Array([a + dir * 30.6, b - dir * 30.6])
-		route.add_child(seg)
-		route.move_child(seg, insert_idx)
-		insert_idx += 1
-
-func _build_track_cross_section_texture(fill: Color, border: Color) -> ImageTexture:
-	const H := 64
-	const HALF_SPAN := 7.0
-	var img := Image.create(2, H, false, Image.FORMAT_RGBA8)
-	var fill_p := Vector3(fill.r, fill.g, fill.b) * fill.a
-	var border_p := Vector3(border.r, border.g, border.b) * border.a
-	for y in range(H):
-		var dist := absf((float(y) + 0.5) / float(H) * (HALF_SPAN * 2.0) - HALF_SPAN)
-		var core_cov := clampf(1.0 - smoothstep(2.0, 2.9, dist), 0.0, 1.0)
-		var outer_cov := clampf(1.0 - smoothstep(4.3, 5.7, dist), 0.0, 1.0)
-		var out_a := lerpf(border.a, fill.a, core_cov) * outer_cov
-		var col := Color(fill.r, fill.g, fill.b, 0.0)
-		if out_a > 0.0001:
-			var out_p := border_p.lerp(fill_p, core_cov) * outer_cov
-			col = Color(out_p.x / out_a, out_p.y / out_a, out_p.z / out_a, out_a)
-		img.set_pixel(0, y, col)
-		img.set_pixel(1, y, col)
-	return ImageTexture.create_from_image(img)
-
-func _apply_stage_circle_styles() -> void:
-	var route := get_node_or_null("StageRoute") as Control
-	if route == null or route.theme == null:
-		return
-	var stage_theme := route.theme.duplicate(true) as Theme
-	var normal_sb := _make_stage_circle_style(
-		Color(0.99, 0.94, 0.81, 0.84), Color(0.65, 0.49, 0.32, 0.42), Color(0.22, 0.16, 0.11, 0.18)
-	)
-	var hover_sb := _make_stage_circle_style(
-		Color(1.0, 0.975, 0.88, 0.93), Color(0.65, 0.49, 0.32, 0.52), Color(0.22, 0.16, 0.11, 0.22)
-	)
-	var selected_sb := _make_stage_circle_style(
-		Color(0.99, 0.80, 0.42, 0.92), Color(0.62, 0.42, 0.21, 0.72), Color(0.22, 0.16, 0.11, 0.26)
-	)
-	stage_theme.set_stylebox("normal", "Button", normal_sb)
-	stage_theme.set_stylebox("hover", "Button", hover_sb)
-	stage_theme.set_stylebox("pressed", "Button", selected_sb)
-	stage_theme.set_stylebox("hover_pressed", "Button", selected_sb)
-	route.theme = stage_theme
-
-func _make_stage_circle_style(fill: Color, border: Color, shadow: Color) -> StyleBoxTexture:
-	# Render an analytical-SDF supersampled circle so StyleBoxFlat corner joins never create a seam
-	const MARGIN := 6.0
-	const SUPERSAMPLE := 2
-	const OUT_CENTER := Vector2(31.0, 31.0)
-	const IN_CENTER := Vector2(31.0, 30.6)
-	const SH_CENTER := Vector2(31.0, 33.0)
-	var logical_w := STAGE_BUTTON_SIZE.x + MARGIN * 2.0
-	var dim := int(logical_w) * SUPERSAMPLE
-	var img := Image.create(dim, dim, false, Image.FORMAT_RGBA8)
-	var inv_s := 1.0 / float(SUPERSAMPLE)
-	var fill_p := Vector3(fill.r, fill.g, fill.b) * fill.a
-	var border_p := Vector3(border.r, border.g, border.b) * border.a
-	var sh_vec := Vector3(shadow.r, shadow.g, shadow.b)
-	for y in range(dim):
-		var py := (float(y) + 0.5) * inv_s - MARGIN
-		for x in range(dim):
-			var px := (float(x) + 0.5) * inv_s - MARGIN
-			var p := Vector2(px, py)
-			var outer_d := p.distance_to(OUT_CENTER) - 30.8
-			var inner_d := p.distance_to(IN_CENTER) - 29.4
-			var outer_cov := clampf(0.5 - outer_d, 0.0, 1.0)
-			var inner_cov := clampf(0.5 - inner_d, 0.0, 1.0)
-			var fg_a := lerpf(border.a, fill.a, inner_cov) * outer_cov
-			var fg_p := border_p.lerp(fill_p, inner_cov) * outer_cov
-			var sh_d := p.distance_to(SH_CENTER) - 30.8
-			var sh_falloff := 1.0 - smoothstep(-1.0, 5.5, sh_d)
-			var sh_outside := clampf((outer_d + 1.5) / 2.5, 0.0, 1.0)
-			var sh_a := shadow.a * sh_falloff * sh_outside
-			var out_a := fg_a + sh_a * (1.0 - fg_a)
-			if out_a <= 0.0001:
-				img.set_pixel(x, y, Color(fill.r, fill.g, fill.b, 0.0))
-			else:
-				var out_p := fg_p + sh_vec * (sh_a * (1.0 - fg_a))
-				img.set_pixel(x, y, Color(out_p.x / out_a, out_p.y / out_a, out_p.z / out_a, out_a))
-	var sb := StyleBoxTexture.new()
-	sb.texture = ImageTexture.create_from_image(img)
-	sb.expand_margin_left = MARGIN
-	sb.expand_margin_top = MARGIN
-	sb.expand_margin_right = MARGIN
-	sb.expand_margin_bottom = MARGIN
-	return sb
-
 func _configure_action_icons() -> void:
-	Icons.apply(start_button, Icons.Kind.PLAY, "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST, 28)
-	Icons.apply(codex_button, Icons.Kind.BOOK, "图鉴", 22)
-	Icons.apply(quests_button, Icons.Kind.QUESTS, "任务", 22)
-	Icons.apply(%LoadoutButton, Icons.Kind.LOADOUT, "出战配置", 22)
-	Icons.apply(prev_chapter_button, Icons.Kind.PREV, "上一章", 20)
-	Icons.apply(next_chapter_button, Icons.Kind.NEXT, "下一章", 20)
+	Icons.apply(start_button, Icons.Kind.PLAY, "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST, 22)
+	Icons.apply(codex_button, Icons.Kind.BOOK, "图鉴", 28)
+	Icons.apply(quests_button, Icons.Kind.QUESTS, "任务", 28)
+	Icons.apply(%LoadoutButton, Icons.Kind.LOADOUT, "出战配置", 28)
+	Icons.apply(settings_button, Icons.Kind.SETTINGS, "声音与设置", 28)
+	Icons.apply(prev_chapter_button, Icons.Kind.PREV, "前 5 关", 26)
+	Icons.apply(next_chapter_button, Icons.Kind.NEXT, "后 5 关", 26)
 	Icons.apply(quick_start_button, Icons.Kind.PIN, "挑战推荐关卡", 22)
 	Icons.apply(hidden_stage_button, Icons.Kind.PORTAL, "挑战秘境", 22)
 	Icons.apply(reroll_hidden_button, Icons.Kind.RESTART, "刷新秘境", 22)
@@ -221,6 +137,15 @@ func _configure_action_icons() -> void:
 	Icons.apply(%CloseLoadoutButton, Icons.Kind.CLOSE, "关闭出战配置")
 	Icons.apply(close_codex_button, Icons.Kind.CLOSE, "关闭图鉴")
 	Icons.apply(close_quests_button, Icons.Kind.CLOSE, "关闭任务")
+	Icons.apply(close_settings_button, Icons.Kind.CLOSE, "关闭设置")
+	Icons.apply(home_bgm_mute_button, Icons.Kind.SOUND, "开关背景音乐", 18)
+	Icons.apply(home_sfx_mute_button, Icons.Kind.SOUND, "开关游戏音效", 18)
+	Icons.apply(home_auto_wave_button, Icons.Kind.AUTO, "自动开波")
+	Icons.apply(home_default_speed_button, Icons.Kind.SPEED, "默认倍速", 34)
+	Icons.apply_texture(home_crit_text_button, preload("res://assets/textures/ui/icon_crit.png"), "暴击飘字", 26)
+	Icons.apply(home_vfx_button, Icons.Kind.SPARK, "粒子特效")
+	Icons.apply(done_settings_button, Icons.Kind.CHECK, "完成设置", 20)
+	Icons.set_value(done_settings_button, "完成")
 	Icons.apply_texture(tab_towers, preload("res://assets/textures/towers/tiers/tower_cannon_lv1.png"), "炮台", 34)
 	Icons.apply_texture(tab_enemies, preload("res://assets/textures/enemies/enemy-normal-placeholder.png"), "敌人", 34)
 	Icons.apply_texture(tab_guardians, preload("res://assets/textures/guardians/guardian_earth.png"), "角色", 34)
@@ -233,6 +158,29 @@ func _process(delta: float) -> void:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer == 0.0:
 			toast_label.visible = false
+	if _reset_confirm_timer > 0.0:
+		_reset_confirm_timer = maxf(0.0, _reset_confirm_timer - delta)
+		if _reset_confirm_timer == 0.0:
+			Icons.describe(reset_button, "重置存档")
+			reset_button.theme_type_variation = &"SmallButton"
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
+		if settings_overlay.visible:
+			settings_overlay.visible = false
+		elif codex_overlay.visible:
+			codex_overlay.visible = false
+		elif quests_overlay.visible:
+			quests_overlay.visible = false
+		elif loadout_overlay.visible:
+			loadout_overlay.visible = false
+	elif not (settings_overlay.visible or codex_overlay.visible or quests_overlay.visible or loadout_overlay.visible):
+		if event.keycode == KEY_LEFT:
+			_switch_chapter(-1)
+		elif event.keycode == KEY_RIGHT:
+			_switch_chapter(1)
 
 func _show_toast(msg: String) -> void:
 	toast_label.text = msg
@@ -240,16 +188,16 @@ func _show_toast(msg: String) -> void:
 	_toast_timer = 2.6
 
 func _switch_chapter(delta: int) -> void:
-	_chapter_idx = posmod(_chapter_idx + delta, ConfigService.get_chapters().size())
-	_preview_level = CHAPTER_PREVIEWS[_chapter_idx]
+	var total_pages := maxi(1, ceili(float(ConfigService.get_all_levels().size()) / 5.0))
+	_chapter_idx = posmod(_chapter_idx + delta, total_pages)
+	_preview_level = _chapter_idx * 5 + 1
 	_refresh_chapter()
 
 func _refresh() -> void:
 	var levels := ConfigService.get_all_levels()
 	var total_stars := SaveService.get_total_stars()
 	var coins := int(SaveService.data.get("coins", 0))
-	var cmd_lvl := maxi(1, int(SaveService.data.get("commander_level", 1)))
-	summary_label.text = "★ %d/%d · Lv.%d" % [total_stars, levels.size() * 3, cmd_lvl]
+	summary_label.text = "★ %d/%d" % [total_stars, levels.size() * 3]
 	coins_label.text = str(coins)
 	_on_stamina_changed(SaveService.get_stamina(), SaveService.MAX_STAMINA, SaveService.get_stamina_countdown_secs())
 	var claim_cnt := SaveService.get_claimable_quest_count()
@@ -276,38 +224,161 @@ func _on_stamina_changed(cur: int, max_val: int, secs: int) -> void:
 		stamina_label.text = "%d/%d" % [cur, max_val]
 
 func _refresh_chapter() -> void:
-	var chapter: Dictionary = ConfigService.get_chapters()[_chapter_idx]
-	chapter_title_label.text = str(chapter["name"])
-	chapter_title_label.tooltip_text = str(chapter["description"])
+	var total_levels := ConfigService.get_all_levels().size()
+	var start_id := _chapter_idx * 5 + 1
+	var end_id := mini(total_levels, start_id + 4)
+	var level_ids: Array[int] = []
+	for lid in range(start_id, end_id + 1):
+		level_ids.append(lid)
 	_clear_children(stage_row)
 	_chapter_stages.clear()
-	var level_ids: Array = chapter["level_ids"]
+	_stage_card_badges.clear()
+
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = Color(1, 1, 1, 1)
+	frame_style.corner_radius_top_left = 11
+	frame_style.corner_radius_top_right = 11
+	frame_style.corner_radius_bottom_left = 11
+	frame_style.corner_radius_bottom_right = 11
+
+	var frame_border_style := StyleBoxFlat.new()
+	frame_border_style.bg_color = Color(0, 0, 0, 0)
+	frame_border_style.corner_radius_top_left = 11
+	frame_border_style.corner_radius_top_right = 11
+	frame_border_style.corner_radius_bottom_left = 11
+	frame_border_style.corner_radius_bottom_right = 11
+	frame_border_style.border_width_left = 1
+	frame_border_style.border_width_top = 1
+	frame_border_style.border_width_right = 1
+	frame_border_style.border_width_bottom = 1
+	frame_border_style.border_color = Color(0.45, 0.33, 0.20, 0.55)
+
+	var pill_dark := StyleBoxFlat.new()
+	pill_dark.bg_color = Color(0.14, 0.11, 0.08, 0.78)
+	pill_dark.corner_radius_top_left = 7
+	pill_dark.corner_radius_top_right = 7
+	pill_dark.corner_radius_bottom_left = 7
+	pill_dark.corner_radius_bottom_right = 7
+	pill_dark.content_margin_left = 6
+	pill_dark.content_margin_right = 6
+	pill_dark.content_margin_top = 2
+	pill_dark.content_margin_bottom = 2
+
 	for index in range(level_ids.size()):
-		var level_id: int = level_ids[index]
+		var level_id: int = int(level_ids[index])
 		var level := ConfigService.get_level_config(level_id)
 		var progress := SaveService.get_level_progress(level_id)
 		var stars := int(progress.get("best_stars", 0))
-		var button := Button.new()
-		button.custom_minimum_size = STAGE_BUTTON_SIZE
-		button.position = STAGE_POSITIONS[index] - STAGE_BUTTON_SIZE * 0.5
-		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		button.toggle_mode = true
-		button.text = "%02d" % level_id
-		Icons.describe(button, str(level["name"]))
-		button.pressed.connect(_select_stage.bind(level_id))
-		stage_row.add_child(button)
-		_chapter_stages[level_id] = button
 
-		var rating := Label.new()
-		rating.position = Vector2(0, STAGE_BUTTON_SIZE.y + 2)
-		rating.size.x = STAGE_BUTTON_SIZE.x
-		rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rating.add_theme_color_override("font_color", Color("#ffe6a3"))
-		rating.add_theme_color_override("font_outline_color", Color("#604426"))
-		rating.add_theme_constant_override("outline_size", 3)
-		rating.text = "★".repeat(stars)
-		button.add_child(rating)
+		var card := Button.new()
+		card.custom_minimum_size = STAGE_CARD_SIZE
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.toggle_mode = true
+		card.clip_contents = true
+		Icons.describe(card, "第 %02d 关 · %s (%d 波)" % [level_id, str(level["name"]), int(level["target_wave"])])
+		card.pressed.connect(_select_stage.bind(level_id))
+		stage_row.add_child(card)
+		_chapter_stages[level_id] = card
+
+		var margin := MarginContainer.new()
+		margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+		margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		margin.add_theme_constant_override("margin_left", 9)
+		margin.add_theme_constant_override("margin_right", 9)
+		margin.add_theme_constant_override("margin_top", 9)
+		margin.add_theme_constant_override("margin_bottom", 9)
+		card.add_child(margin)
+
+		var vbox := VBoxContainer.new()
+		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_theme_constant_override("separation", 6)
+		margin.add_child(vbox)
+
+		var thumb_slot := Control.new()
+		thumb_slot.custom_minimum_size = Vector2(0, 128)
+		thumb_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(thumb_slot)
+
+		var thumb_frame := Panel.new()
+		thumb_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+		thumb_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		thumb_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb_frame.add_theme_stylebox_override("panel", frame_style)
+		thumb_slot.add_child(thumb_frame)
+
+		var thumb := TextureRect.new()
+		thumb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_SCALE
+		var tex_path := "res://assets/textures/backgrounds/level_%02d.png" % level_id
+		if ResourceLoader.exists(tex_path):
+			thumb.texture = load(tex_path)
+		thumb_frame.add_child(thumb)
+
+		var thumb_border := Panel.new()
+		thumb_border.set_anchors_preset(Control.PRESET_FULL_RECT)
+		thumb_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb_border.add_theme_stylebox_override("panel", frame_border_style)
+		thumb_slot.add_child(thumb_border)
+
+		var num_badge := PanelContainer.new()
+		num_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		num_badge.position = Vector2(6, 6)
+		num_badge.add_theme_stylebox_override("panel", pill_dark)
+		thumb_slot.add_child(num_badge)
+
+		var num_lbl := Label.new()
+		num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		num_lbl.text = "%02d" % level_id
+		num_lbl.add_theme_font_size_override("font_size", 12)
+		num_lbl.add_theme_color_override("font_color", Color("#fff4d2"))
+		num_badge.add_child(num_lbl)
+
+		var star_badge := PanelContainer.new()
+		star_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		star_badge.visible = stars > 0
+		star_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		star_badge.offset_left = -56
+		star_badge.offset_top = 6
+		star_badge.offset_right = -6
+		star_badge.offset_bottom = 26
+		star_badge.add_theme_stylebox_override("panel", pill_dark)
+		thumb_slot.add_child(star_badge)
+
+		var star_lbl := Label.new()
+		star_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		star_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		star_lbl.text = "★".repeat(stars)
+		star_lbl.add_theme_font_size_override("font_size", 12)
+		star_lbl.add_theme_color_override("font_color", Color("#ffd96b"))
+		star_badge.add_child(star_lbl)
+
+		var title_lbl := Label.new()
+		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_lbl.theme_type_variation = &"PaperLabel"
+		title_lbl.add_theme_font_size_override("font_size", 14)
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title_lbl.text = str(level["name"])
+		vbox.add_child(title_lbl)
+
+		var meta_lbl := Label.new()
+		meta_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		meta_lbl.theme_type_variation = &"MutedLabel"
+		meta_lbl.add_theme_font_size_override("font_size", 11)
+		meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		meta_lbl.text = "%d 波 · BOSS战" % int(level["target_wave"])
+		vbox.add_child(meta_lbl)
+
+		var sel_lbl := Label.new()
+		sel_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sel_lbl.add_theme_font_size_override("font_size", 11)
+		sel_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vbox.add_child(sel_lbl)
+		_stage_card_badges[level_id] = sel_lbl
 	_select_stage(_preview_level)
 
 func _select_stage(level_id: int) -> void:
@@ -317,7 +388,12 @@ func _select_stage(level_id: int) -> void:
 	preview_title.text = str(level["name"])
 	stage_details.text = "第 %02d 关  ·  %d 波" % [level_id, int(level["target_wave"])]
 	for id: int in _chapter_stages:
-		_chapter_stages[id].set_pressed_no_signal(id == level_id)
+		var is_cur := (id == level_id)
+		_chapter_stages[id].set_pressed_no_signal(is_cur)
+		if _stage_card_badges.has(id):
+			var lbl: Label = _stage_card_badges[id]
+			lbl.text = "● 已选中" if is_cur else "点击选择"
+			lbl.add_theme_color_override("font_color", Color("#b85d08") if is_cur else Color(0.45, 0.36, 0.25, 0.68))
 
 func _clear_children(container: Control) -> void:
 	for child in container.get_children():
@@ -433,10 +509,16 @@ func _render_codex() -> void:
 			for tid in ConfigService.TOWER_UNLOCK_LEVELS:
 				var cfg := ConfigService.get_tower_config(tid)
 				var tier_desc := ConfigService.get_tower_tier_summary(tid, _codex_tower_tier)
+				var slow_txt := (" · 减速%.0f%%" % ((1.0 - float(cfg["slow_factor"])) * 100.0)) if float(cfg.get("slow_factor", 1.0)) < 0.99 else ""
 				items.append({
 					"id": tid,
 					"name": "%s · %d级形态" % [str(cfg["name"]), _codex_tower_tier],
-					"desc": "第 %d 关起可建造 · 造价 %d 金币\n%s" % [ConfigService.TOWER_UNLOCK_LEVELS[tid], int(cfg["cost"]), tier_desc],
+					"desc": "第 %d 关起可建造 · 造价 %d 金币\n攻击 %d · 间隔 %.2fs · 暴击 %d%%(×%.2f)%s\n%s" % [
+						ConfigService.TOWER_UNLOCK_LEVELS[tid], int(cfg["cost"]),
+						int(cfg["damage"]), float(cfg["fire_interval"]),
+						roundi(float(cfg["crit_chance"]) * 100.0), float(cfg["crit_multiplier"]),
+						slow_txt, tier_desc
+					],
 					"tex": Tower.get_tier_texture_path(tid, _codex_tower_tier),
 					"tint": Color.WHITE,
 				})
@@ -487,11 +569,13 @@ func _render_codex() -> void:
 				})
 		"bases":
 			for i in range(1, 10):
-				var b: Dictionary = ConfigService.BASES[i]
 				var unlock_lvl := 1 + (i - 1) * 3
+				var b: Dictionary = ConfigService.get_base_for_level(unlock_lvl)
+				var rate_pct := (1.0 / maxf(0.5, float(b.get("fire_mult", 1.0))) - 1.0) * 100.0
+				var crit_pct := float(b.get("crit_bonus", 0.0)) * 100.0
 				items.append({
 					"name": str(b["name"]),
-					"desc": "第 %d 关起解锁 | 伤害 %.0f%% | 射程 %.0f%%" % [unlock_lvl, float(b["dmg_mult"]) * 100.0, float(b["range_mult"]) * 100.0],
+					"desc": "第 %d 关起解锁\n伤害 %.0f%% · 射程 %.0f%% · 攻速 +%d%% · 暴击 +%d%%" % [unlock_lvl, float(b["dmg_mult"]) * 100.0, float(b["range_mult"]) * 100.0, roundi(rate_pct), roundi(crit_pct)],
 					"tex": "res://assets/textures/towers/tower-base-placeholder.png",
 					"tint": b.get("color", Color.WHITE),
 				})
@@ -508,7 +592,9 @@ func _render_codex() -> void:
 	if _codex_tab == "towers":
 		codex_action_button.visible = true
 		codex_action_button.disabled = false
-		Icons.apply(codex_action_button, Icons.Kind.UPGRADE, "查看 %d 级外观" % (_codex_tower_tier % Tower.MAX_LEVEL + 1))
+		var next_tier := (_codex_tower_tier % Tower.MAX_LEVEL) + 1
+		Icons.apply(codex_action_button, Icons.Kind.UPGRADE, "点击切换至 %d 级外观" % next_tier, 22)
+		Icons.set_value(codex_action_button, "Lv.%d" % _codex_tower_tier)
 		for conn in codex_action_button.pressed.get_connections():
 			codex_action_button.pressed.disconnect(conn["callable"])
 		codex_action_button.pressed.connect(func():
@@ -574,8 +660,6 @@ func _render_quests() -> void:
 		info.add_child(t_lbl)
 
 		var reward_parts: Array[String] = []
-		if int(q.get("reward_stamina", 0)) > 0:
-			reward_parts.append("体力 +%d" % int(q["reward_stamina"]))
 		if int(q.get("reward_coins", 0)) > 0:
 			reward_parts.append("金币 +%d" % int(q["reward_coins"]))
 		var ritems: Dictionary = q.get("reward_items", {})
@@ -617,13 +701,118 @@ func _on_quick_start_pressed() -> void:
 	_refresh_chapter()
 
 func _on_audio_pressed() -> void:
-	SaveService.data["audio_enabled"] = not SaveService.data.get("audio_enabled", true)
+	SaveService.data["audio_enabled"] = not bool(SaveService.data.get("audio_enabled", true))
+	SaveService.save_data()
+	AudioManager.sync_audio_settings()
+	_refresh()
+	if settings_overlay.visible:
+		_sync_home_settings_controls()
+
+func _open_settings() -> void:
+	_sync_home_settings_controls()
+	settings_overlay.visible = true
+
+func _sync_home_settings_controls() -> void:
+	_syncing_settings = true
+	var bgm_on := bool(SaveService.data.get("bgm_enabled", true))
+	var bgm_pct := clampf(float(SaveService.data.get("bgm_volume", 0.45)) * 100.0, 0.0, 100.0)
+	home_bgm_slider.value = bgm_pct
+	home_bgm_value_label.text = ("%d%%" % roundi(bgm_pct)) if bgm_on else "静音"
+	home_bgm_mute_button.icon = Icons.texture(Icons.Kind.SOUND if (bgm_on and bgm_pct > 1.0) else Icons.Kind.MUTE)
+	Icons.describe(home_bgm_mute_button, "关闭背景音乐" if bgm_on else "开启背景音乐")
+	var sfx_on := bool(SaveService.data.get("audio_enabled", true))
+	var sfx_pct := clampf(float(SaveService.data.get("sfx_volume", 0.8)) * 100.0, 0.0, 100.0)
+	home_sfx_slider.value = sfx_pct
+	home_sfx_value_label.text = ("%d%%" % roundi(sfx_pct)) if sfx_on else "静音"
+	home_sfx_mute_button.icon = Icons.texture(Icons.Kind.SOUND if (sfx_on and sfx_pct > 1.0) else Icons.Kind.MUTE)
+	Icons.describe(home_sfx_mute_button, "关闭游戏音效" if sfx_on else "开启游戏音效")
+	_syncing_settings = false
+
+	var auto_wave := bool(SaveService.data.get("auto_wave_enabled", true))
+	home_auto_wave_button.theme_type_variation = &"SelectedButton" if auto_wave else &""
+	Icons.describe(home_auto_wave_button, "自动开波 · %s" % ("开" if auto_wave else "关"))
+	var sp := clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 2.0)
+	var sp_txt := "1.5×" if absf(sp - 1.5) < 0.1 else ("2×" if sp >= 1.75 else "1×")
+	Icons.set_value(home_default_speed_button, sp_txt)
+	Icons.describe(home_default_speed_button, "默认倍速 · %s" % sp_txt)
+	var crit_on := bool(SaveService.data.get("show_crit_text", true))
+	home_crit_text_button.theme_type_variation = &"SelectedButton" if crit_on else &""
+	Icons.describe(home_crit_text_button, "暴击飘字 · %s" % ("开" if crit_on else "关"))
+	var vfx_on := bool(SaveService.data.get("vfx_enabled", true))
+	home_vfx_button.theme_type_variation = &"SelectedButton" if vfx_on else &""
+	Icons.describe(home_vfx_button, "粒子特效 · %s" % ("开" if vfx_on else "关"))
+
+func _on_bgm_mute_toggled() -> void:
+	SaveService.data["bgm_enabled"] = not bool(SaveService.data.get("bgm_enabled", true))
+	SaveService.save_data()
+	AudioManager.sync_audio_settings()
+	_sync_home_settings_controls()
+
+func _on_bgm_slider_changed(val: float) -> void:
+	if _syncing_settings:
+		return
+	SaveService.data["bgm_volume"] = clampf(val / 100.0, 0.0, 1.0)
+	SaveService.data["bgm_enabled"] = val > 1.0
+	SaveService.save_data()
+	AudioManager.sync_audio_settings()
+	_sync_home_settings_controls()
+
+func _on_sfx_mute_toggled() -> void:
+	SaveService.data["audio_enabled"] = not bool(SaveService.data.get("audio_enabled", true))
 	SaveService.save_data()
 	_refresh()
+	_sync_home_settings_controls()
+	if bool(SaveService.data.get("audio_enabled", true)):
+		AudioManager.play_sfx("click")
+
+func _on_sfx_slider_changed(val: float) -> void:
+	if _syncing_settings:
+		return
+	SaveService.data["sfx_volume"] = clampf(val / 100.0, 0.0, 1.0)
+	SaveService.data["audio_enabled"] = val > 1.0
+	SaveService.save_data()
+	_refresh()
+	_sync_home_settings_controls()
+	var now_msec := Time.get_ticks_msec()
+	if now_msec - _last_sfx_preview_msec >= 160 and val > 1.0:
+		_last_sfx_preview_msec = now_msec
+		AudioManager.play_sfx("click")
+
+func _on_home_auto_wave_toggled() -> void:
+	SaveService.data["auto_wave_enabled"] = not bool(SaveService.data.get("auto_wave_enabled", true))
+	SaveService.save_data()
+	_sync_home_settings_controls()
+
+func _on_home_default_speed_cycled() -> void:
+	var sp := float(SaveService.data.get("default_speed", 1.0))
+	sp = 1.5 if sp < 1.25 else (2.0 if sp < 1.75 else 1.0)
+	SaveService.data["default_speed"] = sp
+	SaveService.save_data()
+	_sync_home_settings_controls()
+
+func _on_home_crit_text_toggled() -> void:
+	SaveService.data["show_crit_text"] = not bool(SaveService.data.get("show_crit_text", true))
+	SaveService.save_data()
+	_sync_home_settings_controls()
+
+func _on_home_vfx_toggled() -> void:
+	SaveService.data["vfx_enabled"] = not bool(SaveService.data.get("vfx_enabled", true))
+	SaveService.save_data()
+	_sync_home_settings_controls()
 
 func _on_reset_pressed() -> void:
+	if _reset_confirm_timer <= 0.0:
+		_reset_confirm_timer = 3.5
+		reset_button.theme_type_variation = &"SelectedButton"
+		Icons.describe(reset_button, "再次点击确认清空存档")
+		_show_toast("请再点一次重置按钮确认清空全部进度")
+		return
+	_reset_confirm_timer = 0.0
+	reset_button.theme_type_variation = &"SmallButton"
+	Icons.describe(reset_button, "重置存档")
 	SaveService.reset_save()
 	_chapter_idx = 0
 	_preview_level = 1
+	_show_toast("存档已重置")
 	_refresh()
 	_refresh_chapter()

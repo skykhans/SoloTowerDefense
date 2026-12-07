@@ -17,7 +17,12 @@ const Icons := preload("res://scripts/ui/ui_icons.gd")
 @onready var menu_button: Button = %MenuButton
 @onready var settings_overlay: ColorRect = %SettingsOverlay
 @onready var settings_title_label: Label = %SettingsTitleLabel
+@onready var bgm_mute_button: Button = %BgmMuteButton
+@onready var bgm_slider: HSlider = %BgmSlider
+@onready var bgm_value_label: Label = %BgmValueLabel
+@onready var sfx_mute_button: Button = %SfxMuteButton
 @onready var sfx_slider: HSlider = %SfxSlider
+@onready var sfx_value_label: Label = %SfxValueLabel
 @onready var auto_wave_button: Button = %AutoWaveButton
 @onready var default_speed_button: Button = %DefaultSpeedButton
 @onready var crit_text_button: Button = %CritTextButton
@@ -51,6 +56,8 @@ var _notice_banner_text: String = ""
 var _has_hover_pos: bool = false
 var _last_hover_global_pos: Vector2 = Vector2.ZERO
 var _quick_build_pos: Vector2 = Vector2.INF
+var _syncing_settings: bool = false
+var _last_sfx_preview_msec: int = 0
 
 func _ready() -> void:
 	_configure_action_icons()
@@ -59,6 +66,9 @@ func _ready() -> void:
 	pause_button.pressed.connect(func(): game_manager.toggle_pause())
 	menu_button.pressed.connect(_open_settings)
 	resume_button.pressed.connect(_close_settings)
+	bgm_mute_button.pressed.connect(_on_bgm_mute_toggled)
+	bgm_slider.value_changed.connect(_on_bgm_slider_changed)
+	sfx_mute_button.pressed.connect(_on_sfx_mute_toggled)
 	sfx_slider.value_changed.connect(_on_sfx_slider_changed)
 	auto_wave_button.pressed.connect(_on_auto_wave_toggled)
 	default_speed_button.pressed.connect(_on_default_speed_cycled)
@@ -94,17 +104,18 @@ func _ready() -> void:
 	_on_tower_selected(null)
 
 func _configure_action_icons() -> void:
-	%VolumeIcon.texture = Icons.texture(Icons.Kind.SOUND)
+	Icons.apply(bgm_mute_button, Icons.Kind.SOUND, "开关背景音乐", 18)
+	Icons.apply(sfx_mute_button, Icons.Kind.SOUND, "开关游戏音效", 18)
 	Icons.apply(next_wave_button, Icons.Kind.PLAY, "开始波次")
-	Icons.apply(speed_button, Icons.Kind.SPEED, "切换倍速")
-	Icons.apply(pause_button, Icons.Kind.PAUSE, "暂停")
-	Icons.apply(menu_button, Icons.Kind.SETTINGS, "设置")
+	Icons.apply(speed_button, Icons.Kind.SPEED, "切换倍速", 34)
+	Icons.apply(pause_button, Icons.Kind.PAUSE, "暂停", 30)
+	Icons.apply(menu_button, Icons.Kind.SETTINGS, "设置", 30)
 	Icons.apply(target_mode_button, Icons.Kind.TARGET, "切换攻击目标", 18)
 	Icons.apply(upgrade_button, Icons.Kind.UPGRADE, "升级炮台", 18)
 	Icons.apply(sell_button, Icons.Kind.SELL, "出售炮台", 18)
 	Icons.apply(close_panel_button, Icons.Kind.CLOSE, "关闭炮台详情", 16)
 	Icons.apply(auto_wave_button, Icons.Kind.AUTO, "自动开波")
-	Icons.apply(default_speed_button, Icons.Kind.SPEED, "默认倍速")
+	Icons.apply(default_speed_button, Icons.Kind.SPEED, "默认倍速", 34)
 	Icons.apply_texture(crit_text_button, preload("res://assets/textures/ui/icon_crit.png"), "暴击飘字", 26)
 	Icons.apply(vfx_button, Icons.Kind.SPARK, "粒子特效")
 	Icons.apply(home_button, Icons.Kind.HOME, "返回选关")
@@ -127,18 +138,65 @@ func _process(delta: float) -> void:
 		_refresh_skill_buttons()
 	_update_map_cursor()
 
+var _badge_style: StyleBoxFlat = null
+
+func _get_badge_style() -> StyleBoxFlat:
+	if _badge_style == null:
+		_badge_style = StyleBoxFlat.new()
+		_badge_style.bg_color = Color(0.18, 0.13, 0.09, 0.88)
+		_badge_style.border_width_left = 1
+		_badge_style.border_width_top = 1
+		_badge_style.border_width_right = 1
+		_badge_style.border_width_bottom = 1
+		_badge_style.border_color = Color(0.86, 0.70, 0.44, 0.55)
+		_badge_style.corner_radius_top_left = 6
+		_badge_style.corner_radius_top_right = 6
+		_badge_style.corner_radius_bottom_left = 6
+		_badge_style.corner_radius_bottom_right = 6
+		_badge_style.content_margin_left = 4
+		_badge_style.content_margin_right = 4
+		_badge_style.content_margin_top = 0
+		_badge_style.content_margin_bottom = 0
+	return _badge_style
+
+func _set_corner_badge(btn: Button, badge_text: String, text_color: Color = Color("#fff4d2")) -> void:
+	var panel: PanelContainer = btn.get_meta("_corner_badge_panel") if btn.has_meta("_corner_badge_panel") else null
+	var lbl: Label = btn.get_meta("_corner_badge_lbl") if btn.has_meta("_corner_badge_lbl") else null
+	if panel == null:
+		panel = PanelContainer.new()
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		panel.offset_left = -2
+		panel.offset_top = -2
+		panel.offset_right = -2
+		panel.offset_bottom = -2
+		panel.add_theme_stylebox_override("panel", _get_badge_style())
+		lbl = Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		panel.add_child(lbl)
+		btn.add_child(panel)
+		btn.set_meta("_corner_badge_panel", panel)
+		btn.set_meta("_corner_badge_lbl", lbl)
+	lbl.text = badge_text
+	lbl.add_theme_color_override("font_color", text_color)
+	panel.visible = not badge_text.is_empty()
+
 func _create_build_button(type_id: String, cfg: Dictionary) -> Button:
 	var button := Button.new()
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.custom_minimum_size = Vector2(48, 44)
-	button.add_theme_font_size_override("font_size", 11)
+	button.custom_minimum_size = Vector2(56, 52)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	button.expand_icon = true
-	button.add_theme_constant_override("icon_max_width", 26)
+	button.add_theme_constant_override("icon_max_width", 40)
 	button.icon = load(Tower.get_tier_texture_path(type_id, 1))
-	button.text = str(cfg["cost"])
-	button.tooltip_text = str(cfg["name"])
+	button.tooltip_text = "%s · %d 金币" % [str(cfg["name"]), int(cfg["cost"])]
+	_set_corner_badge(button, str(cfg["cost"]), Color("#ffd96b"))
 	return button
 
 func _refresh_ui() -> void:
@@ -155,17 +213,17 @@ func _refresh_ui() -> void:
 	_refresh_skill_buttons()
 
 	if game_manager.phase == "idle" and game_manager.auto_wave_delay_remaining > 0.0 and SaveService.data.get("auto_wave_enabled", true):
+		next_wave_button.visible = true
 		Icons.set_value(next_wave_button, "%ds" % ceili(game_manager.auto_wave_delay_remaining))
 		Icons.describe(next_wave_button, "立即开始波次")
 		next_wave_button.disabled = game_manager.is_paused
 	elif game_manager.phase == "idle":
+		next_wave_button.visible = true
 		Icons.set_value(next_wave_button, "")
 		Icons.describe(next_wave_button, "开始波次")
 		next_wave_button.disabled = game_manager.is_paused
 	else:
-		Icons.set_value(next_wave_button, "")
-		Icons.describe(next_wave_button, "交战中")
-		next_wave_button.disabled = true
+		next_wave_button.visible = false
 
 	Icons.set_value(speed_button, _format_speed_text(game_manager.speed_multiplier))
 	pause_button.icon = Icons.texture(Icons.Kind.PLAY if game_manager.is_paused else Icons.Kind.PAUSE)
@@ -185,7 +243,14 @@ func _refresh_ui() -> void:
 		tutorial_label.text = _notice_banner_text
 	elif _wave_banner_timer > 0.0 and game_manager.phase == "spawning" and (game_manager.wave % 5 == 0 or game_manager.wave == target_w):
 		banner_panel.visible = true
-		tutorial_label.text = "第 %02d 波 · 精英来袭" % game_manager.wave
+		if game_manager.wave == target_w:
+			const TRAIT_NAMES := {"split_swarm": "裂影分身", "barrier": "铁壁护盾", "frenzy": "狂战疾走", "summon": "统帅召唤"}
+			var roster_lvl := clampi(int(level.get("bg_level_id", game_manager.current_level_id)), 1, 30) if game_manager.current_level_id == 101 else clampi(game_manager.current_level_id, 1, 30)
+			var traits := ["split_swarm", "barrier", "frenzy", "summon"]
+			var bt: String = traits[(roster_lvl - 1) % traits.size()]
+			tutorial_label.text = "第 %02d 波 · BOSS来袭 (%s)" % [game_manager.wave, TRAIT_NAMES.get(bt, "首领")]
+		else:
+			tutorial_label.text = "第 %02d 波 · 精英来袭" % game_manager.wave
 	else:
 		banner_panel.visible = false
 	if banner_panel.visible:
@@ -210,7 +275,11 @@ func _on_tower_selected(tower: Tower) -> void:
 	var stars := "★".repeat(tower.level) + "☆".repeat(Tower.MAX_LEVEL - tower.level)
 	var eff_crit := roundi(minf(0.85, tower.crit_chance + game_manager.get_effective_crit_bonus()) * 100.0)
 	var trait_txt := tower.get_tier_trait_label()
-	tower_info_label.text = "%s  %s\n%s\n伤害 %d · 暴击 %d%% · 射程 %.0f" % [str(cfg["name"]), stars, trait_txt, tower.damage, eff_crit, tower.attack_range]
+	tower_info_label.text = "%s  %s\n%s\n攻击 %d · 间隔 %.2fs · 射程 %.0f\n暴击 %d%% (×%.2f)%s" % [
+		str(cfg["name"]), stars, trait_txt, tower.damage, tower.fire_interval, tower.attack_range,
+		eff_crit, tower.crit_multiplier,
+		(" · 减速 %.0f%%" % ((1.0 - tower.slow_factor) * 100.0)) if tower.slow_factor < 0.99 else ""
+	]
 	Icons.set_value(target_mode_button, tower.get_target_mode_label())
 	Icons.describe(target_mode_button, "切换攻击目标 · %s" % target_mode_button.text)
 	if tower.can_upgrade():
@@ -252,7 +321,8 @@ func _refresh_skill_buttons() -> void:
 	_update_item_button(overclock_button, "shield", game_manager.overclock_remaining)
 	_update_item_button(heal_button, "heal")
 	var boost_cost := game_manager.get_tactical_boost_cost()
-	boost_button.text = "%d" % boost_cost
+	boost_button.text = ""
+	_set_corner_badge(boost_button, "%d" % boost_cost, Color("#ffd96b"))
 	boost_button.tooltip_text = "战术增幅 · %d 金币" % boost_cost
 	boost_button.disabled = game_manager.gold < boost_cost
 
@@ -261,19 +331,21 @@ func _update_item_button(btn: Button, item_id: String, active_rem: float = 0.0) 
 	var count := SaveService.get_item_count(item_id)
 	var cfg := ConfigService.get_battle_item_config(item_id)
 	var fb_gold := int(cfg.get("gold_fallback", 80))
-	btn.tooltip_text = "%s [%s]" % [str(cfg["name"]), str(cfg["hotkey"])]
+	btn.tooltip_text = "%s [%s]\n%s" % [str(cfg["name"]), str(cfg["hotkey"]), str(cfg["desc"])]
+	btn.text = ""
+	var needs_enemy := (item_id == "bomb" or item_id == "freeze")
 	if active_rem > 0.0:
-		btn.text = "%.0fs" % ceili(active_rem)
+		_set_corner_badge(btn, "%.0fs" % ceili(active_rem), Color("#8de6ff"))
 		btn.disabled = true
 	elif cd > 0.0:
-		btn.text = "%.0fs" % ceili(cd)
+		_set_corner_badge(btn, "%.0fs" % ceili(cd), Color("#ffc78a"))
 		btn.disabled = true
 	elif count > 0:
-		btn.text = "×%d" % count
-		btn.disabled = game_manager.is_paused or (item_id == "bomb" and game_manager.enemies.is_empty())
+		_set_corner_badge(btn, "×%d" % count, Color("#fff4d2"))
+		btn.disabled = game_manager.is_paused or (needs_enemy and game_manager.enemies.is_empty())
 	else:
-		btn.text = "%dg" % fb_gold
-		btn.disabled = game_manager.is_paused or game_manager.gold < fb_gold or (item_id == "bomb" and game_manager.enemies.is_empty())
+		_set_corner_badge(btn, "%dg" % fb_gold, Color("#ffd96b"))
+		btn.disabled = game_manager.is_paused or game_manager.gold < fb_gold or (needs_enemy and game_manager.enemies.is_empty())
 
 func _clear_quick_build() -> void:
 	_quick_build_pos = Vector2.INF
@@ -308,14 +380,14 @@ func _on_quick_build_requested(local_pos: Vector2) -> void:
 		)
 		quick_build_row.add_child(qbtn)
 	var screen_pos := map_root.to_global(local_pos)
-	var pop_w := maxf(240.0, types.size() * 58.0 + 22.0)
-	quick_build_popup.size = Vector2(pop_w, 60.0)
+	var pop_w := maxf(260.0, types.size() * 64.0 + 26.0)
+	quick_build_popup.size = Vector2(pop_w, 68.0)
 	quick_build_popup.reset_size()
-	var pop_h := maxf(60.0, quick_build_popup.size.y)
+	var pop_h := maxf(68.0, quick_build_popup.size.y)
 	var px := clampf(screen_pos.x - pop_w * 0.5, 16.0, 1280.0 - pop_w - 16.0)
-	var py := screen_pos.y - pop_h - 38.0
+	var py := screen_pos.y - pop_h - 40.0
 	if py < 66.0:
-		py = screen_pos.y + 38.0
+		py = screen_pos.y + 40.0
 	quick_build_popup.position = Vector2(px, py)
 	quick_build_popup.visible = true
 
@@ -325,10 +397,26 @@ func _open_settings() -> void:
 		game_manager.toggle_pause()
 	var lvl := ConfigService.get_level_config(game_manager.current_level_id if game_manager != null else 1)
 	settings_title_label.text = "%02d · %s" % [int(lvl["id"]), str(lvl["name"])]
-	sfx_slider.value = clampf(float(SaveService.data.get("sfx_volume", 0.8)) * 100.0, 0.0, 100.0)
+	_sync_audio_controls()
 	_refresh_settings_labels()
 	help_tip_label.visible = false
 	settings_overlay.visible = true
+
+func _sync_audio_controls() -> void:
+	_syncing_settings = true
+	var bgm_on := bool(SaveService.data.get("bgm_enabled", true))
+	var bgm_pct := clampf(float(SaveService.data.get("bgm_volume", 0.45)) * 100.0, 0.0, 100.0)
+	bgm_slider.value = bgm_pct
+	bgm_value_label.text = ("%d%%" % roundi(bgm_pct)) if bgm_on else "静音"
+	bgm_mute_button.icon = Icons.texture(Icons.Kind.SOUND if (bgm_on and bgm_pct > 1.0) else Icons.Kind.MUTE)
+	Icons.describe(bgm_mute_button, "关闭背景音乐" if bgm_on else "开启背景音乐")
+	var sfx_on := bool(SaveService.data.get("audio_enabled", true))
+	var sfx_pct := clampf(float(SaveService.data.get("sfx_volume", 0.8)) * 100.0, 0.0, 100.0)
+	sfx_slider.value = sfx_pct
+	sfx_value_label.text = ("%d%%" % roundi(sfx_pct)) if sfx_on else "静音"
+	sfx_mute_button.icon = Icons.texture(Icons.Kind.SOUND if (sfx_on and sfx_pct > 1.0) else Icons.Kind.MUTE)
+	Icons.describe(sfx_mute_button, "关闭游戏音效" if sfx_on else "开启游戏音效")
+	_syncing_settings = false
 
 func _format_speed_text(sp: float) -> String:
 	return "1.5×" if absf(sp - 1.5) < 0.1 else ("2×" if sp >= 1.75 else "1×")
@@ -348,10 +436,39 @@ func _close_settings() -> void:
 	if game_manager != null and game_manager.is_paused:
 		game_manager.toggle_pause()
 
+func _on_bgm_mute_toggled() -> void:
+	SaveService.data["bgm_enabled"] = not bool(SaveService.data.get("bgm_enabled", true))
+	SaveService.save_data()
+	AudioManager.sync_audio_settings()
+	_sync_audio_controls()
+
+func _on_bgm_slider_changed(val: float) -> void:
+	if _syncing_settings:
+		return
+	SaveService.data["bgm_volume"] = clampf(val / 100.0, 0.0, 1.0)
+	SaveService.data["bgm_enabled"] = val > 1.0
+	SaveService.save_data()
+	AudioManager.sync_audio_settings()
+	_sync_audio_controls()
+
+func _on_sfx_mute_toggled() -> void:
+	SaveService.data["audio_enabled"] = not bool(SaveService.data.get("audio_enabled", true))
+	SaveService.save_data()
+	_sync_audio_controls()
+	if bool(SaveService.data.get("audio_enabled", true)):
+		AudioManager.play_sfx("click")
+
 func _on_sfx_slider_changed(val: float) -> void:
+	if _syncing_settings:
+		return
 	SaveService.data["sfx_volume"] = clampf(val / 100.0, 0.0, 1.0)
 	SaveService.data["audio_enabled"] = val > 1.0
 	SaveService.save_data()
+	_sync_audio_controls()
+	var now_msec := Time.get_ticks_msec()
+	if now_msec - _last_sfx_preview_msec >= 160 and val > 1.0:
+		_last_sfx_preview_msec = now_msec
+		AudioManager.play_sfx("click")
 
 func _on_auto_wave_toggled() -> void:
 	var cur := bool(SaveService.data.get("auto_wave_enabled", true))
@@ -429,6 +546,10 @@ func _on_map_gui_input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if game_manager == null or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
+	if settings_overlay.visible:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_SPACE:
+			_close_settings()
+		return
 	match event.keycode:
 		KEY_SPACE:
 			game_manager.toggle_pause()
@@ -451,4 +572,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			var level := ConfigService.get_level_config(game_manager.current_level_id)
 			var types: Array = level.get("available_tower_types", [])
 			if idx >= 0 and idx < types.size():
+				_clear_quick_build()
 				game_manager.select_build_tower_type(str(types[idx]))

@@ -7,49 +7,49 @@
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_gold.png" id="7_gold"]
 
 [sub_resource type="StyleBoxFlat" id="StageNormal"]
-bg_color = Color(0.99, 0.94, 0.81, 0.82)
+bg_color = Color(0.99, 0.94, 0.82, 0.90)
 shadow_color = Color(0.22, 0.16, 0.11, 0.18)
-shadow_size = 5
-shadow_offset = Vector2(0, 2)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 2
-border_color = Color(0.65, 0.49, 0.32, 0.38)
-corner_radius_top_left = 30
-corner_radius_top_right = 30
-corner_radius_bottom_left = 30
-corner_radius_bottom_right = 30
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 3
+border_color = Color(0.65, 0.49, 0.32, 0.42)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_left = 16
+corner_radius_bottom_right = 16
 
 [sub_resource type="StyleBoxFlat" id="StageHover"]
-bg_color = Color(1, 0.975, 0.88, 0.92)
-shadow_color = Color(0.22, 0.16, 0.11, 0.20)
-shadow_size = 5
-shadow_offset = Vector2(0, 2)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 2
-border_color = Color(0.65, 0.49, 0.32, 0.48)
-corner_radius_top_left = 30
-corner_radius_top_right = 30
-corner_radius_bottom_left = 30
-corner_radius_bottom_right = 30
+bg_color = Color(1, 0.98, 0.90, 0.96)
+shadow_color = Color(0.22, 0.16, 0.11, 0.24)
+shadow_size = 7
+shadow_offset = Vector2(0, 3)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 3
+border_color = Color(0.72, 0.52, 0.28, 0.72)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_left = 16
+corner_radius_bottom_right = 16
 
 [sub_resource type="StyleBoxFlat" id="StageSelected"]
-bg_color = Color(0.99, 0.80, 0.42, 0.90)
-shadow_color = Color(0.22, 0.16, 0.11, 0.24)
-shadow_size = 5
-shadow_offset = Vector2(0, 2)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 2
-border_color = Color(0.62, 0.42, 0.21, 0.65)
-corner_radius_top_left = 30
-corner_radius_top_right = 30
-corner_radius_bottom_left = 30
-corner_radius_bottom_right = 30
+bg_color = Color(1, 0.91, 0.68, 0.98)
+shadow_color = Color(0.32, 0.20, 0.08, 0.32)
+shadow_size = 9
+shadow_offset = Vector2(0, 4)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 4
+border_color = Color(0.84, 0.50, 0.12, 0.96)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_left = 16
+corner_radius_bottom_right = 16
 
 [sub_resource type="StyleBoxEmpty" id="StageFocus"]
 
@@ -169,122 +169,90 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 12
-text = "★ 0/90 · Lv.1"
+text = "★ 0/90"
 unique_name_in_owner = true
 
 [node name="CodexButton" type="Button" parent="Header"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(44, 38)
 layout_mode = 2
 
 [node name="QuestsButton" type="Button" parent="Header"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 36)
+custom_minimum_size = Vector2(60, 38)
 layout_mode = 2
 
 [node name="LoadoutButton" type="Button" parent="Header"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(44, 38)
 layout_mode = 2
 
-[node name="Chapter" type="PanelContainer" parent="."]
+[node name="SettingsButton" type="Button" parent="Header"]
+mouse_default_cursor_shape = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 38)
+layout_mode = 2
+
+[node name="StageCarousel" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -134.0
-offset_top = 364.0
-offset_right = 134.0
-offset_bottom = 404.0
+offset_left = -568.0
+offset_top = 148.0
+offset_right = 568.0
+offset_bottom = 408.0
 grow_horizontal = 2
+alignment = 1
+theme = SubResource("StageTheme")
+theme_override_constants/separation = 14
 
-[node name="Row" type="HBoxContainer" parent="Chapter"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="PrevChapterButton" type="Button" parent="Chapter/Row"]
+[node name="PrevChapterButton" type="Button" parent="StageCarousel"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(30, 30)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(46, 88)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 18
 
-[node name="ChapterTitleLabel" type="Label" parent="Chapter/Row"]
+[node name="StageRow" type="HBoxContainer" parent="StageCarousel"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"PaperLabel"
-theme_override_font_sizes/font_size = 12
-horizontal_alignment = 1
+alignment = 1
+theme_override_constants/separation = 12
 
-[node name="NextChapterButton" type="Button" parent="Chapter/Row"]
+[node name="NextChapterButton" type="Button" parent="StageCarousel"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(30, 30)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(46, 88)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-
-[node name="StageRoute" type="Control" parent="."]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -400.0
-offset_top = 422.0
-offset_right = 400.0
-offset_bottom = 534.0
-grow_horizontal = 2
-mouse_filter = 2
-theme = SubResource("StageTheme")
-
-[node name="TrackEdge" type="Line2D" parent="StageRoute"]
-unique_name_in_owner = true
-width = 10.0
-default_color = Color(0.43, 0.30, 0.18, 0.84)
-joint_mode = 2
-begin_cap_mode = 2
-end_cap_mode = 2
-antialiased = true
-
-[node name="Track" type="Line2D" parent="StageRoute"]
-unique_name_in_owner = true
-width = 5.0
-default_color = Color(0.98, 0.87, 0.61, 1)
-joint_mode = 2
-begin_cap_mode = 2
-end_cap_mode = 2
-antialiased = true
-
-[node name="StageRow" type="Control" parent="StageRoute"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 18
 
 [node name="Dock" type="PanelContainer" parent="."]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -102.0
-offset_top = 158.0
-offset_right = 102.0
-offset_bottom = 342.0
+offset_left = -278.0
+offset_top = 442.0
+offset_right = 278.0
+offset_bottom = 508.0
 grow_horizontal = 2
 
-[node name="Column" type="VBoxContainer" parent="Dock"]
+[node name="Column" type="HBoxContainer" parent="Dock"]
 layout_mode = 2
 alignment = 1
-theme_override_constants/separation = 10
+theme_override_constants/separation = 14
 
 [node name="StageInfo" type="VBoxContainer" parent="Dock/Column"]
+custom_minimum_size = Vector2(168, 0)
 layout_mode = 2
 alignment = 1
 theme_override_constants/separation = 2
@@ -293,7 +261,7 @@ theme_override_constants/separation = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PaperLabel"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 horizontal_alignment = 1
 
 [node name="StageDetails" type="Label" parent="Dock/Column/StageInfo"]
@@ -306,45 +274,55 @@ horizontal_alignment = 1
 [node name="StartButton" type="Button" parent="Dock/Column"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(58, 58)
+custom_minimum_size = Vector2(138, 46)
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_vertical = 4
 theme_type_variation = &"ActionButton"
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 
 [node name="QuickTools" type="HBoxContainer" parent="Dock/Column"]
 layout_mode = 2
-theme_override_constants/separation = 8
+size_flags_vertical = 4
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="QuickStartButton" type="Button" parent="Dock/Column/QuickTools"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(42, 34)
+custom_minimum_size = Vector2(40, 36)
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 
 [node name="HiddenStageButton" type="Button" parent="Dock/Column/QuickTools"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(60, 34)
+custom_minimum_size = Vector2(56, 36)
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 
 [node name="RerollHiddenButton" type="Button" parent="Dock/Column/QuickTools"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(42, 34)
+custom_minimum_size = Vector2(40, 36)
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 
-[node name="ToastLabel" type="Label" parent="Dock/Column"]
+[node name="ToastLabel" type="Label" parent="."]
 unique_name_in_owner = true
 visible = false
-layout_mode = 2
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 516.0
+offset_right = 260.0
+offset_bottom = 542.0
+grow_horizontal = 2
 theme_type_variation = &"WarningLabel"
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
+vertical_alignment = 1
 autowrap_mode = 3
 
 [node name="LoadoutOverlay" type="ColorRect" parent="."]
@@ -546,7 +524,7 @@ autowrap_mode = 3
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(56, 40)
+custom_minimum_size = Vector2(76, 36)
 layout_mode = 2
 size_flags_horizontal = 0
 
@@ -619,3 +597,165 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
+
+[node name="SettingsOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.18, 0.14, 0.10, 0.58)
+
+[node name="CenterContainer" type="CenterContainer" parent="SettingsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SettingsCard" type="PanelContainer" parent="SettingsOverlay/CenterContainer"]
+theme_type_variation = &"PaperPanel"
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="SettingsOverlay/CenterContainer/SettingsCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Header" type="HBoxContainer" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/Header"]
+theme_type_variation = &"PaperLabel"
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "声音与游戏设置"
+
+[node name="CloseSettingsButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/Header"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(40, 34)
+layout_mode = 2
+
+[node name="BgmRow" type="HBoxContainer" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HomeBgmMuteButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+theme_type_variation = &"PaperLabel"
+custom_minimum_size = Vector2(34, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "音乐"
+vertical_alignment = 1
+
+[node name="HomeBgmSlider" type="HSlider" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+value = 45.0
+
+[node name="HomeBgmValueLabel" type="Label" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+unique_name_in_owner = true
+theme_type_variation = &"MutedLabel"
+custom_minimum_size = Vector2(38, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "45%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="SfxRow" type="HBoxContainer" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HomeSfxMuteButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/SfxRow"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/SfxRow"]
+theme_type_variation = &"PaperLabel"
+custom_minimum_size = Vector2(34, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "音效"
+vertical_alignment = 1
+
+[node name="HomeSfxSlider" type="HSlider" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/SfxRow"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+value = 80.0
+
+[node name="HomeSfxValueLabel" type="Label" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/SfxRow"]
+unique_name_in_owner = true
+theme_type_variation = &"MutedLabel"
+custom_minimum_size = Vector2(38, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "80%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ToggleGrid" type="GridContainer" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+columns = 4
+
+[node name="HomeAutoWaveButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/ToggleGrid"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(54, 36)
+layout_mode = 2
+
+[node name="HomeDefaultSpeedButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/ToggleGrid"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(84, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="HomeCritTextButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/ToggleGrid"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(54, 36)
+layout_mode = 2
+
+[node name="HomeVfxButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox/ToggleGrid"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(54, 36)
+layout_mode = 2
+
+[node name="DoneSettingsButton" type="Button" parent="SettingsOverlay/CenterContainer/SettingsCard/VBox"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ActionButton"
+custom_minimum_size = Vector2(104, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 14

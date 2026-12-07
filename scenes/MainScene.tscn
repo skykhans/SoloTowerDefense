@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/systems/path_manager.gd" id="2_pm"]
@@ -9,7 +9,6 @@
 [ext_resource type="Texture2D" path="res://assets/textures/backgrounds/level_01.png" id="7_bg"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_lives.png" id="8_lives"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_gold.png" id="9_gold"]
-[ext_resource type="Texture2D" path="res://assets/textures/ui/icon_wave.png" id="10_wave"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_orbital.png" id="14_orbital"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_boost.png" id="16_boost"]
 [ext_resource type="Script" path="res://scripts/systems/terrain_backdrop.gd" id="17_tb"]
@@ -105,6 +104,7 @@ theme_override_constants/separation = 12
 [node name="LivesIcon" type="TextureRect" parent="HUD/BattleUI/TopBar/HBox"]
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
+size_flags_vertical = 4
 texture = ExtResource("8_lives")
 expand_mode = 1
 stretch_mode = 5
@@ -115,27 +115,23 @@ custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "22"
+vertical_alignment = 1
 
 [node name="GoldIcon" type="TextureRect" parent="HUD/BattleUI/TopBar/HBox"]
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
+size_flags_vertical = 4
 texture = ExtResource("9_gold")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="GoldLabel" type="Label" parent="HUD/BattleUI/TopBar/HBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "240"
 vertical_alignment = 1
-
-[node name="WaveIcon" type="TextureRect" parent="HUD/BattleUI/TopBar/HBox"]
-custom_minimum_size = Vector2(25, 25)
-layout_mode = 2
-texture = ExtResource("10_wave")
-expand_mode = 1
-stretch_mode = 5
 
 [node name="WaveProgressBar" type="ProgressBar" parent="HUD/BattleUI/TopBar/HBox"]
 unique_name_in_owner = true
@@ -164,19 +160,20 @@ layout_mode = 2
 [node name="SpeedButton" type="Button" parent="HUD/BattleUI/TopBar/HBox"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 36)
+custom_minimum_size = Vector2(92, 40)
 layout_mode = 2
+theme_override_font_sizes/font_size = 14
 
 [node name="PauseButton" type="Button" parent="HUD/BattleUI/TopBar/HBox"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 36)
+custom_minimum_size = Vector2(46, 40)
 layout_mode = 2
 
 [node name="MenuButton" type="Button" parent="HUD/BattleUI/TopBar/HBox"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 36)
+custom_minimum_size = Vector2(46, 40)
 layout_mode = 2
 
 [node name="BannerPanel" type="PanelContainer" parent="HUD/BattleUI"]
@@ -207,7 +204,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = 0.0
-offset_top = -60.0
+offset_top = -68.0
 offset_right = 0.0
 offset_bottom = -8.0
 grow_horizontal = 2
@@ -222,67 +219,57 @@ alignment = 1
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ItemLabel" type="Label" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "道具"
-
 [node name="SkillBar" type="HBoxContainer" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 6
 
 [node name="OrbitalButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(58, 42)
+custom_minimum_size = Vector2(54, 50)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-theme_override_constants/icon_max_width = 20
-text = "×5"
+theme_override_constants/icon_max_width = 36
+icon_alignment = 1
 icon = ExtResource("14_orbital")
 expand_icon = true
 
 [node name="FreezeButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(58, 42)
+custom_minimum_size = Vector2(54, 50)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-theme_override_constants/icon_max_width = 20
-text = "×5"
+theme_override_constants/icon_max_width = 36
+icon_alignment = 1
 icon = ExtResource("18_freeze")
 expand_icon = true
 
 [node name="OverclockButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(58, 42)
+custom_minimum_size = Vector2(54, 50)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-theme_override_constants/icon_max_width = 20
-text = "×5"
+theme_override_constants/icon_max_width = 36
+icon_alignment = 1
 icon = ExtResource("19_shield")
 expand_icon = true
 
 [node name="HealButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(58, 42)
+custom_minimum_size = Vector2(54, 50)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-theme_override_constants/icon_max_width = 20
-text = "×5"
+theme_override_constants/icon_max_width = 36
+icon_alignment = 1
 icon = ExtResource("20_heal")
 expand_icon = true
 
 [node name="BoostButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(58, 42)
+custom_minimum_size = Vector2(54, 50)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-theme_override_constants/icon_max_width = 20
-text = "80"
+theme_override_constants/icon_max_width = 36
+icon_alignment = 1
 icon = ExtResource("16_boost")
 expand_icon = true
 
@@ -388,7 +375,7 @@ grow_vertical = 2
 [node name="SettingsCard" type="PanelContainer" parent="HUD/BattleUI/SettingsOverlay/CenterContainer"]
 theme_type_variation = &"PaperPanel"
 unique_name_in_owner = true
-custom_minimum_size = Vector2(340, 0)
+custom_minimum_size = Vector2(390, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard"]
@@ -404,18 +391,64 @@ theme_override_font_sizes/font_size = 15
 text = "01 · 设置"
 horizontal_alignment = 1
 
+[node name="BgmRow" type="HBoxContainer" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BgmMuteButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+
+[node name="BgmLabel" type="Label" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+theme_type_variation = &"PaperLabel"
+custom_minimum_size = Vector2(34, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "音乐"
+vertical_alignment = 1
+
+[node name="BgmSlider" type="HSlider" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+tooltip_text = "背景音乐音量"
+accessibility_name = "背景音乐音量"
+max_value = 100.0
+value = 45.0
+
+[node name="BgmValueLabel" type="Label" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/BgmRow"]
+unique_name_in_owner = true
+theme_type_variation = &"MutedLabel"
+custom_minimum_size = Vector2(38, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "45%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
 [node name="VolumeRow" type="HBoxContainer" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="VolumeIcon" type="TextureRect" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/VolumeRow"]
+[node name="SfxMuteButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/VolumeRow"]
 unique_name_in_owner = true
-texture_filter = 2
-custom_minimum_size = Vector2(22, 22)
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
+
+[node name="SfxLabel" type="Label" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/VolumeRow"]
+theme_type_variation = &"PaperLabel"
+custom_minimum_size = Vector2(34, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "音效"
+vertical_alignment = 1
 
 [node name="SfxSlider" type="HSlider" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/VolumeRow"]
 unique_name_in_owner = true
@@ -423,10 +456,20 @@ mouse_default_cursor_shape = 2
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
-tooltip_text = "音效音量"
-accessibility_name = "音效音量"
+tooltip_text = "游戏音效音量"
+accessibility_name = "游戏音效音量"
 max_value = 100.0
 value = 80.0
+
+[node name="SfxValueLabel" type="Label" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/VolumeRow"]
+unique_name_in_owner = true
+theme_type_variation = &"MutedLabel"
+custom_minimum_size = Vector2(38, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "80%"
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="ToggleGrid" type="GridContainer" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox"]
 layout_mode = 2
@@ -444,8 +487,9 @@ layout_mode = 2
 [node name="DefaultSpeedButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/ToggleGrid"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 36)
+custom_minimum_size = Vector2(84, 38)
 layout_mode = 2
+theme_override_font_sizes/font_size = 13
 
 [node name="CritTextButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/ToggleGrid"]
 mouse_default_cursor_shape = 2
@@ -494,8 +538,10 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "点击空地或按数字键 1–9 建塔。Q / W / E / R 使用道具。"
+text = "点击空地选塔 · 再点炮台可升级 · 点击敌人/障碍集火
+空格暂停 · F 开波 · Q/W/E/R 道具 · 1-4 快捷选塔"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="ResumeButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox"]
 mouse_default_cursor_shape = 2

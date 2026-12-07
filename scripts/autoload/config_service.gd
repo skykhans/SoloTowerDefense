@@ -10,135 +10,144 @@ const TOWERS: Dictionary = {
 		"id": "rapid",
 		"name": "战术手枪",
 		"cost": 70,
-		"range": 118.0,
-		"fire_interval": 0.34,
+		"range": 122.0,
+		"fire_interval": 0.32,
 		"damage": 13,
-		"projectile_speed": 410.0,
+		"projectile_speed": 420.0,
 		"splash_radius": 0.0,
 		"slow_factor": 1.0,
 		"slow_duration": 0.0,
-		"crit_chance": 0.10,
-		"crit_multiplier": 1.75,
+		"splash_slow": false,
+		"crit_chance": 0.12,
+		"crit_multiplier": 1.65,
 		"color": Color("#d1a468"),
 	},
 	"cannon": {
 		"id": "cannon",
 		"name": "主战坦克",
 		"cost": 115,
-		"range": 150.0,
-		"fire_interval": 1.0,
-		"damage": 40,
+		"range": 152.0,
+		"fire_interval": 1.08,
+		"damage": 44,
 		"projectile_speed": 300.0,
-		"splash_radius": 42.0,
+		"splash_radius": 48.0,
 		"slow_factor": 1.0,
 		"slow_duration": 0.0,
-		"crit_chance": 0.08,
-		"crit_multiplier": 1.85,
+		"splash_slow": false,
+		"crit_chance": 0.09,
+		"crit_multiplier": 1.95,
 		"color": Color("#b28750"),
 	},
 	"frost": {
 		"id": "frost",
 		"name": "战斗机",
 		"cost": 95,
-		"range": 130.0,
-		"fire_interval": 0.9,
-		"damage": 9,
-		"projectile_speed": 360.0,
-		"splash_radius": 0.0,
-		"slow_factor": 0.58,
-		"slow_duration": 1.8,
-		"crit_chance": 0.08,
-		"crit_multiplier": 1.6,
+		"range": 136.0,
+		"fire_interval": 0.72,
+		"damage": 8,
+		"projectile_speed": 380.0,
+		"splash_radius": 36.0,
+		"slow_factor": 0.48,
+		"slow_duration": 2.4,
+		"splash_slow": true,
+		"crit_chance": 0.06,
+		"crit_multiplier": 1.50,
 		"color": Color("#9fc8d5"),
 	},
 	"burst": {
 		"id": "burst",
 		"name": "重型机关枪",
 		"cost": 85,
-		"range": 96.0,
-		"fire_interval": 0.22,
-		"damage": 9,
-		"projectile_speed": 440.0,
+		"range": 104.0,
+		"fire_interval": 0.18,
+		"damage": 10,
+		"projectile_speed": 460.0,
 		"splash_radius": 0.0,
 		"slow_factor": 1.0,
 		"slow_duration": 0.0,
-		"crit_chance": 0.14,
-		"crit_multiplier": 1.75,
+		"splash_slow": false,
+		"crit_chance": 0.18,
+		"crit_multiplier": 1.80,
 		"color": Color("#c68c57"),
 	},
 	"sniper": {
 		"id": "sniper",
 		"name": "航天飞机",
 		"cost": 140,
-		"range": 210.0,
-		"fire_interval": 1.45,
-		"damage": 78,
-		"projectile_speed": 480.0,
+		"range": 225.0,
+		"fire_interval": 1.52,
+		"damage": 84,
+		"projectile_speed": 520.0,
 		"splash_radius": 0.0,
 		"slow_factor": 1.0,
 		"slow_duration": 0.0,
-		"crit_chance": 0.28,
-		"crit_multiplier": 2.2,
+		"splash_slow": false,
+		"crit_chance": 0.34,
+		"crit_multiplier": 2.55,
 		"color": Color("#b6a2bc"),
 	},
 	"mortar": {
 		"id": "mortar",
 		"name": "航空母舰",
 		"cost": 155,
-		"range": 170.0,
-		"fire_interval": 1.35,
-		"damage": 52,
-		"projectile_speed": 260.0,
-		"splash_radius": 68.0,
-		"slow_factor": 1.0,
-		"slow_duration": 0.0,
-		"crit_chance": 0.12,
-		"crit_multiplier": 1.9,
+		"range": 172.0,
+		"fire_interval": 1.28,
+		"damage": 56,
+		"projectile_speed": 265.0,
+		"splash_radius": 76.0,
+		"slow_factor": 0.80,
+		"slow_duration": 1.2,
+		"splash_slow": true,
+		"crit_chance": 0.11,
+		"crit_multiplier": 1.70,
 		"color": Color("#7c9e89"),
 	},
 	"artillery": {
 		"id": "artillery",
 		"name": "野战大炮",
 		"cost": 125,
-		"range": 175.0,
-		"fire_interval": 1.48,
-		"damage": 56,
-		"projectile_speed": 290.0,
-		"splash_radius": 56.0,
-		"slow_factor": 1.0,
-		"slow_duration": 0.0,
-		"crit_chance": 0.10,
-		"crit_multiplier": 1.9,
+		"range": 182.0,
+		"fire_interval": 1.62,
+		"damage": 68,
+		"projectile_speed": 295.0,
+		"splash_radius": 62.0,
+		"slow_factor": 0.76,
+		"slow_duration": 1.1,
+		"splash_slow": true,
+		"crit_chance": 0.14,
+		"crit_multiplier": 2.15,
 		"color": Color("#ad734c"),
 	},
 	"space_carrier": {
 		"id": "space_carrier",
 		"name": "航天母舰",
 		"cost": 190,
-		"range": 188.0,
-		"fire_interval": 1.46,
-		"damage": 70,
-		"projectile_speed": 320.0,
-		"splash_radius": 74.0,
+		"range": 196.0,
+		"fire_interval": 1.18,
+		"damage": 82,
+		"projectile_speed": 340.0,
+		"splash_radius": 78.0,
 		"slow_factor": 1.0,
 		"slow_duration": 0.0,
-		"crit_chance": 0.13,
-		"crit_multiplier": 1.9,
+		"splash_slow": false,
+		"crit_chance": 0.22,
+		"crit_multiplier": 2.25,
 		"color": Color("#76939e"),
 	},
 	"ufo": {
 		"id": "ufo",
 		"name": "外星飞船",
 		"cost": 205,
-		"range": 180.0,
-		"fire_interval": 1.2,
-		"damage": 85,
-		"projectile_speed": 390.0,
-		"splash_radius": 30.0,
-		"slow_factor": 0.82,
-		"slow_duration": 1.2,
-		"crit_chance": 0.18,
-		"crit_multiplier": 2.0,
+		"range": 185.0,
+		"fire_interval": 0.88,
+		"damage": 66,
+		"projectile_speed": 410.0,
+		"splash_radius": 44.0,
+		"slow_factor": 0.56,
+		"slow_duration": 1.9,
+		"splash_slow": true,
+		"crit_chance": 0.20,
+		"crit_multiplier": 1.85,
 		"color": Color("#a782a5"),
 	},
 }
@@ -199,7 +208,7 @@ const ENEMIES: Dictionary = {
 		"life_damage": 1,
 		"radius": 15.0,
 		"split_into": "split",
-		"split_count": 2,
+		"split_count": 3,
 		"color": Color("#9b9894"),
 	},
 	"healer": {
@@ -256,20 +265,20 @@ const GUARDIANS: Dictionary = {
 		"tex": "res://assets/textures/guardians/guardian_earth.png",
 		"cost": 0,
 		"lives_bonus": 0,
-		"base_shield": 4,
+		"base_shield": 2,
 		"leak_reduction": 0,
 		"shield_regen_interval": 0.0,
-		"gold_bonus": 40,
-		"gold_gain_mult": 1.10,
-		"guardian_damage": 18,
-		"guardian_interval": 0.65,
-		"guardian_range": 240.0,
+		"gold_bonus": 20,
+		"gold_gain_mult": 1.05,
+		"guardian_damage": 12,
+		"guardian_interval": 0.72,
+		"guardian_range": 225.0,
 		"damage_mult": 1.0,
 		"range_mult": 1.0,
 		"crit_bonus": 0.0,
 		"drop_bonus": 0.0,
 		"cd_mult": 1.0,
-		"desc": "均衡守护核心：4层护盾与开局+40金币，自卫光弹协助守门且金币收益+10%！",
+		"desc": "均衡守护核心：2层护盾与开局+20金币，自卫光弹协助守门且金币收益+5%！",
 	},
 	"titan": {
 		"id": "titan",
@@ -277,21 +286,21 @@ const GUARDIANS: Dictionary = {
 		"role": "高体力抗破",
 		"tex": "res://assets/textures/guardians/guardian_titan.png",
 		"cost": 0,
-		"lives_bonus": 10,
-		"base_shield": 8,
+		"lives_bonus": 6,
+		"base_shield": 5,
 		"leak_reduction": 1,
 		"shield_regen_interval": 0.0,
 		"gold_bonus": 0,
 		"gold_gain_mult": 1.0,
-		"guardian_damage": 16,
-		"guardian_interval": 0.72,
-		"guardian_range": 230.0,
-		"damage_mult": 1.05,
-		"range_mult": 1.05,
+		"guardian_damage": 11,
+		"guardian_interval": 0.78,
+		"guardian_range": 220.0,
+		"damage_mult": 1.03,
+		"range_mult": 1.03,
 		"crit_bonus": 0.0,
 		"drop_bonus": 0.0,
 		"cd_mult": 1.0,
-		"desc": "超高体力与厚重装甲：生命+10、护盾8层、突破伤害-1（最低1），极难被攻破！",
+		"desc": "较高体力与护甲：生命+6、护盾5层、突破伤害-1（最低1）。",
 	},
 	"paladin": {
 		"id": "paladin",
@@ -299,21 +308,21 @@ const GUARDIANS: Dictionary = {
 		"role": "护盾再生",
 		"tex": "res://assets/textures/guardians/guardian_paladin.png",
 		"cost": 0,
-		"lives_bonus": 5,
-		"base_shield": 10,
+		"lives_bonus": 3,
+		"base_shield": 6,
 		"leak_reduction": 0,
-		"shield_regen_interval": 16.0,
-		"gold_bonus": 20,
+		"shield_regen_interval": 22.0,
+		"gold_bonus": 10,
 		"gold_gain_mult": 1.0,
-		"guardian_damage": 18,
-		"guardian_interval": 0.68,
-		"guardian_range": 240.0,
+		"guardian_damage": 12,
+		"guardian_interval": 0.74,
+		"guardian_range": 225.0,
 		"damage_mult": 1.0,
 		"range_mult": 1.0,
 		"crit_bonus": 0.0,
 		"drop_bonus": 0.0,
-		"cd_mult": 0.88,
-		"desc": "能量护盾核心：生命+5、护盾10层，每16秒自动再生1层护盾，道具冷却-12%。",
+		"cd_mult": 0.90,
+		"desc": "能量护盾核心：生命+3、护盾6层，每22秒自动再生1层护盾，道具冷却-10%。",
 	},
 	"ace": {
 		"id": "ace",
@@ -321,56 +330,56 @@ const GUARDIANS: Dictionary = {
 		"role": "强攻幸运",
 		"tex": "res://assets/textures/guardians/guardian_ace.png",
 		"cost": 0,
-		"lives_bonus": 2,
-		"base_shield": 2,
+		"lives_bonus": 1,
+		"base_shield": 1,
 		"leak_reduction": 0,
 		"shield_regen_interval": 0.0,
-		"gold_bonus": 25,
-		"gold_gain_mult": 1.15,
-		"guardian_damage": 22,
-		"guardian_interval": 0.60,
-		"guardian_range": 250.0,
-		"damage_mult": 1.15,
-		"range_mult": 1.04,
-		"crit_bonus": 0.08,
-		"drop_bonus": 0.10,
-		"cd_mult": 0.92,
-		"desc": "王牌进攻光环：全炮台伤害+15%、暴击+8%、掉金与掉落率大幅提升！",
+		"gold_bonus": 15,
+		"gold_gain_mult": 1.10,
+		"guardian_damage": 14,
+		"guardian_interval": 0.68,
+		"guardian_range": 235.0,
+		"damage_mult": 1.10,
+		"range_mult": 1.03,
+		"crit_bonus": 0.06,
+		"drop_bonus": 0.06,
+		"cd_mult": 0.94,
+		"desc": "王牌进攻光环：全炮台伤害+10%、暴击+6%、掉金与掉落率提升。",
 	},
 }
 
 const BATTLE_ITEMS: Dictionary = {
 	"bomb": {
 		"id": "bomb",
-		"name": "轨道炸弹",
+		"name": "集束轰炸",
 		"tex": "res://assets/textures/ui/icon_orbital.png",
 		"gold_fallback": 90,
 		"hotkey": "Q",
-		"desc": "对最前线大范围敌军轰炸，并震伤附近障碍道具！",
+		"desc": "185px超大范围集束轰炸，附带最大生命值24%重创并摧毁障碍！",
 	},
 	"freeze": {
 		"id": "freeze",
-		"name": "极寒冰冻",
+		"name": "绝对零度",
 		"tex": "res://assets/textures/ui/icon_freeze.png",
 		"gold_fallback": 75,
 		"hotkey": "W",
-		"desc": "冻结全场动物4.5秒（移速降至18%），化解突破危机！",
+		"desc": "全场深度冰冻5秒（移速降至10%），并附加+35%受击易伤！",
 	},
 	"shield": {
 		"id": "shield",
-		"name": "穹顶护盾",
+		"name": "电磁破盾",
 		"tex": "res://assets/textures/ui/icon_shield.png",
 		"gold_fallback": 80,
 		"hotkey": "E",
-		"desc": "为保卫角色补充+3层防线护盾，并使全塔超频5秒！",
+		"desc": "震碎全场敌军75%护盾并打断技能，同时防线+2盾与全塔超频6秒！",
 	},
 	"heal": {
 		"id": "heal",
-		"name": "急救体力",
+		"name": "蚀甲毒雾",
 		"tex": "res://assets/textures/ui/icon_heal.png",
 		"gold_fallback": 95,
 		"hotkey": "R",
-		"desc": "立即恢复+3点防线生命体力（不超过角色上限），防止失守！",
+		"desc": "全场敌军6秒持续腐朽掉血并抑制75%治疗，并吸取防线生命+2！",
 	},
 }
 
@@ -381,9 +390,7 @@ const QUESTS: Array[Dictionary] = [
 		"desc": "累计击退 30 只动物",
 		"stat": "kills",
 		"target": 30,
-		"reward_stamina": 15,
 		"reward_coins": 100,
-		"reward_xp": 60,
 		"reward_items": {},
 		"repeatable": false,
 	},
@@ -393,9 +400,7 @@ const QUESTS: Array[Dictionary] = [
 		"desc": "累计摧毁 10 个地图障碍道具",
 		"stat": "obstacles",
 		"target": 10,
-		"reward_stamina": 12,
 		"reward_coins": 60,
-		"reward_xp": 50,
 		"reward_items": {"bomb": 2, "freeze": 2},
 		"repeatable": false,
 	},
@@ -405,9 +410,7 @@ const QUESTS: Array[Dictionary] = [
 		"desc": "累计赢得 2 场关卡胜利",
 		"stat": "wins",
 		"target": 2,
-		"reward_stamina": 20,
 		"reward_coins": 120,
-		"reward_xp": 90,
 		"reward_items": {"shield": 2, "heal": 2},
 		"repeatable": false,
 	},
@@ -417,9 +420,7 @@ const QUESTS: Array[Dictionary] = [
 		"desc": "单局清除地图上全部障碍道具",
 		"stat": "all_clears",
 		"target": 1,
-		"reward_stamina": 18,
 		"reward_coins": 140,
-		"reward_xp": 80,
 		"reward_items": {"bomb": 1, "freeze": 1, "shield": 1, "heal": 1},
 		"repeatable": false,
 	},
@@ -429,9 +430,7 @@ const QUESTS: Array[Dictionary] = [
 		"desc": "战斗中累计使用 4 次主动道具",
 		"stat": "items_used",
 		"target": 4,
-		"reward_stamina": 15,
 		"reward_coins": 80,
-		"reward_xp": 60,
 		"reward_items": {"shield": 2, "freeze": 2},
 		"repeatable": false,
 	},
@@ -441,21 +440,17 @@ const QUESTS: Array[Dictionary] = [
 		"desc": "成功通关 1 次隐藏随机关卡",
 		"stat": "hidden_wins",
 		"target": 1,
-		"reward_stamina": 25,
 		"reward_coins": 200,
-		"reward_xp": 120,
 		"reward_items": {"bomb": 2, "heal": 2},
 		"repeatable": false,
 	},
 	{
 		"id": "q_daily_bounty",
 		"name": "巡逻补给赏金（可循环）",
-		"desc": "击败 25 名敌军可反复领取体力与炸弹补给",
+		"desc": "击败 25 名敌军可反复领取金币与炸弹补给",
 		"stat": "bounty_kills",
 		"target": 25,
-		"reward_stamina": 10,
 		"reward_coins": 90,
-		"reward_xp": 40,
 		"reward_items": {"bomb": 1},
 		"repeatable": true,
 	},
@@ -469,9 +464,9 @@ const HIDDEN_NAMES: Array[String] = [
 ]
 
 const HIDDEN_MODIFIERS: Array[Dictionary] = [
-	{"id": "treasure", "name": "宝藏秘境", "desc": "障碍与宝箱密集，掉落双倍道具与体力", "drop_bonus": 0.22, "speed_mult": 1.0, "extra_gold": 80},
+	{"id": "treasure", "name": "宝藏秘境", "desc": "障碍与宝箱密集，金币与战利品爆率大增", "drop_bonus": 0.22, "speed_mult": 1.0, "extra_gold": 80},
 	{"id": "rush", "name": "极速突袭", "desc": "敌军移速+15%，赏金与掉落大幅提升", "drop_bonus": 0.18, "speed_mult": 1.15, "extra_gold": 120},
-	{"id": "overcharge", "name": "能量风暴", "desc": "全塔初始携带超频加持，全障碍可出体力包", "drop_bonus": 0.16, "speed_mult": 1.0, "extra_gold": 100},
+	{"id": "overcharge", "name": "能量风暴", "desc": "全塔初始携带超频加持，全障碍掉落暴率提升", "drop_bonus": 0.16, "speed_mult": 1.0, "extra_gold": 100},
 ]
 
 const MODULES: Dictionary = {
@@ -527,7 +522,7 @@ const CHAPTERS: Array[Dictionary] = [
 	{"id": 2, "name": "第二章 · 大河流域", "description": "灰狼和棕熊沿河岸靠近防线。", "level_ids": [6, 7, 8, 9, 10]},
 	{"id": 3, "name": "第三章 · 浩瀚大洋", "description": "犀牛会在岛链关卡登场。", "level_ids": [11, 12, 13, 14, 15]},
 	{"id": 4, "name": "第四章 · 中国名城", "description": "死守北京、上海、泉州、晋江等东方名城与地标，迎战老虎。", "level_ids": [16, 17, 18, 19, 20]},
-	{"id": 5, "name": "第五章 · 世界都市", "description": "驰援纽约、伦敦、巴黎、东京等世界名城，迎战狮群。", "level_ids": [21, 22, 23, 24, 25]},
+	{"id": 5, "name": "第五章 · 世界都市", "description": "驰援纽约、新加坡、伦敦、巴黎、首尔等世界名城，迎战狮群。", "level_ids": [21, 22, 23, 24, 25]},
 	{"id": 6, "name": "第六章 · 全球决战", "description": "从极地科考站到地球联合指挥中心，挡住大象的进攻！", "level_ids": [26, 27, 28, 29, 30]},
 ]
 
@@ -536,7 +531,7 @@ const LEVEL_NAMES: Array[String] = [
 	"长江三峡", "黄河壶口", "尼罗河谷", "亚马逊雨林", "多瑙河畔",
 	"东海哨岛", "南海珊瑚礁", "马六甲海峡", "太平洋环礁", "百慕大海域",
 	"北京·故宫防线", "上海·陆家嘴", "泉州·东西塔防线", "晋江·五店市", "香港·维多利亚港",
-	"纽约·曼哈顿", "纽约·自由女神岛", "伦敦·泰晤士河", "巴黎·埃菲尔铁塔", "东京·晴空塔",
+	"纽约·曼哈顿", "新加坡·滨海湾", "伦敦·泰晤士河", "巴黎·埃菲尔铁塔", "首尔·南山塔",
 	"迪拜·哈利法塔", "悉尼·歌剧院湾", "南极·冰穹站", "北极·极光防区", "地球联合指挥部",
 ]
 
@@ -789,8 +784,8 @@ func _init_levels() -> void:
 		var chapter_id := ((lvl_id - 1) / 5) + 1
 		var wave_start := 1
 		var target_wave := mini(20, 12 + int((lvl_id - 1) / 3))
-		var start_lives := maxi(10, 22 - int((lvl_id - 1) / 3))
-		var start_gold := roundi((avg_cost * (2.5 + float(lvl_id - 1) * 0.065) + float(lvl_id - 1) * 4.0) / 10.0) * 10
+		var start_lives := maxi(6, 15 - int((lvl_id - 1) / 3))
+		var start_gold := roundi((avg_cost * (2.05 + float(lvl_id - 1) * 0.032) + float(lvl_id - 1) * 2.0) / 10.0) * 10
 		var reward := 80 + lvl_id * 25
 
 		_levels[lvl_id] = {
@@ -860,23 +855,23 @@ func get_hidden_level() -> Dictionary:
 func get_tower_tier_summary(type_id: String, tier: int) -> String:
 	match type_id:
 		"rapid":
-			return ["1级(敏捷连射)：单管哨戒，造价低且攻速稳定", "2级(暴击跃升)：双联装火力，暴击率+8%与射速大增", "3级★(双连发弹幕)：三管金翼形态，每次齐射2枚追踪弹！"][clampi(tier - 1, 0, 2)]
+			return ["1级(敏捷连射)：0.32s稳健连射，泛用高效入门哨戒", "2级(暴击跃升)：双联装火力，暴击率+8%与射速大增", "3级★(双连发弹幕)：三管金翼形态，每次齐射2枚追踪弹！"][clampi(tier - 1, 0, 2)]
 		"burst":
-			return ["1级(高速压制)：近距高频弹幕", "2级(重击暴伤)：三联装加农，暴击伤害提升+25%", "3级★(三向散射)：四联黄金翼形态，同时打击最多3个目标！"][clampi(tier - 1, 0, 2)]
+			return ["1级(极速弹幕)：全场最快0.18s射速，18%暴击高频收割", "2级(重击暴伤)：三联装加农，暴击率+6%、暴伤+30%", "3级★(三向散射)：四联黄金翼形态，同时打击最多3个目标！"][clampi(tier - 1, 0, 2)]
 		"frost":
-			return ["1级(冰霜减速)：超音速导弹减速单个敌军", "2级(群体冰冻)：双飞翼导弹，造成48px范围冰冻溅射", "3级★(双发极寒风暴)：星穹冰翼形态，双发大范围强力减速！"][clampi(tier - 1, 0, 2)]
+			return ["1级(专精控场)：36px范围52%强力群体减速，低伤害高控场", "2级(群体冰冻)：双飞翼导弹，扩大至54px群体冰冻", "3级★(双发极寒风暴)：78px大范围双发极寒减速68%！"][clampi(tier - 1, 0, 2)]
 		"cannon":
-			return ["1级(重炮溅射)：单炮轰击42px范围溅射", "2级(破盾重炮)：双联穿甲炮，对敌护盾造成2倍伤害", "3级★(超重震荡炮)：三炮黄金甲，大范围溅射附带减速与1.45倍清障！"][clampi(tier - 1, 0, 2)]
+			return ["1级(破甲重炮)：1.08s重炮轰击，48px溅射与1.95×暴伤", "2级(双联穿甲)：64px溅射，对护盾造成2.2×伤害", "3级★(超重震荡炮)：82px大范围附带震荡减速与1.5×清障！"][clampi(tier - 1, 0, 2)]
 		"sniper":
-			return ["1级(超远狙击)：单轨轨道激光高暴击单点秒杀", "2级(精密锁敌)：金翼轨道炮，暴击率+12%暴伤+35%", "3级★(贯穿连锁激光)：终极星光核心，连锁攻击 2 个额外目标！"][clampi(tier - 1, 0, 2)]
+			return ["1级(超远狙杀)：225射程、34%高暴击与2.55×高暴伤单点秒杀", "2级(精密锁敌)：金翼轨道炮，暴击率+14%、暴伤+45%", "3级★(贯穿连锁激光)：终极星光核心，命中后连锁 2 个目标！"][clampi(tier - 1, 0, 2)]
 		"mortar":
-			return ["1级(舰载轰炸)：斜角甲板范围轰炸68px", "2级(燃烧弹群)：重型黄金舰桥，轰炸扩大至88px并附带暴击", "3级★(双舰洗地)：全甲板3机编队，双倍轰炸次数与1.6倍拆障威力！"][clampi(tier - 1, 0, 2)]
+			return ["1级(广域轰炸)：76px宽域炮火并附带20%震荡减速", "2级(燃烧弹群)：重型黄金舰桥，92px广域轰炸且减速更强", "3级★(双舰洗地)：112px双发洗地，兼顾1.6×拆障威力！"][clampi(tier - 1, 0, 2)]
 		"artillery":
-			return ["重型炮弹 · 范围伤害", "加固炮管 · 溅射扩大并破盾", "攻城炮弹 · 大范围震荡减速"][tier - 1]
+			return ["1级(重炮震撼)：1.62s间隔高伤重炮，2.15×暴伤且小幅震荡减速", "2级(攻城破甲)：溅射升至82px，对护盾1.8×、对障碍1.5×威力", "3级★(重型攻城炮)：102px超大震荡范围，破盾2.2×且清障威力1.8×！"][clampi(tier - 1, 0, 2)]
 		"space_carrier":
-			return ["舰载飞行器 · 范围轰炸", "双侧甲板 · 爆炸范围与暴击提升", "双机出击 · 双弹广域轰炸"][tier - 1]
+			return ["1级(纯攻轰炸)：高频航天重击，2.25×高暴伤广域清场", "2级(双舰齐射)：每次同时打击 2 个区域目标并提升暴击率", "3级★(三舰狂轰)：三连编队洗地，极致纯输出横扫全场！"][clampi(tier - 1, 0, 2)]
 		"ufo":
-			return ["脉冲环 · 小范围减速", "增幅脉冲 · 暴击和减速范围提升", "跳跃脉冲 · 命中后连锁两只动物"][tier - 1]
+			return ["1级(控场脉冲)：44px群体强减速(44%)，0.88s高频压制", "2级(广域跳跃)：减速加强至54%并可弹射连锁 1 名敌人", "3级★(星穹脉冲网)：62%强力群体减速，命中后连续跳跃 3 个目标！"][clampi(tier - 1, 0, 2)]
 	return ""
 
 func get_quests() -> Array[Dictionary]:
@@ -923,36 +918,42 @@ func get_base_for_level(level_id: int) -> Dictionary:
 	var tier := clampi(1 + int((clamped_lvl - 1) / 3), 1, 9)
 	var b: Dictionary = BASES.get(tier, BASES[1]).duplicate()
 	var progress := float(clamped_lvl - 1) / 29.0
-	b["dmg_mult"] = 1.0 + progress * 0.50
-	b["range_mult"] = 1.0 + progress * 0.22
-	b["fire_mult"] = 1.0 - progress * 0.22
-	b["crit_bonus"] = progress * 0.16
-	b["drop_bonus"] = progress * 0.10
+	b["dmg_mult"] = 1.0 + progress * 0.24
+	b["range_mult"] = 1.0 + progress * 0.12
+	b["fire_mult"] = 1.0 - progress * 0.12
+	b["crit_bonus"] = progress * 0.08
+	b["drop_bonus"] = progress * 0.06
 	return b
 
 func create_wave_definition(wave: int, level_id: int) -> Dictionary:
 	var lvl_cfg := get_level_config(level_id)
 	var wave_start := int(lvl_cfg.get("wave_start", 1))
 	var round_idx := maxi(1, wave - wave_start + 1)
-	var roster_level := int(get_hidden_level()["bg_level_id"]) if level_id == 101 else level_id
-	var tier_offset := mini(3, int((roster_level - 1) / 8))
-	var total := 3 + mini(round_idx, 12) * 2 + maxi(0, round_idx - 12) + tier_offset
-	var pace_scale := maxf(0.85, 2.25 - float(round_idx - 1) * 0.11)
+	var roster_level := clampi(int(get_hidden_level()["bg_level_id"]), 1, 30) if level_id == 101 else clampi(level_id, 1, 30)
+	var tier_offset := int((roster_level - 1) / 3)
+	var total := 3 + mini(round_idx, 12) * 2 + maxi(0, round_idx - 12) + maxi(0, round_idx - 2) + tier_offset
+	var stage_pace := maxf(0.60, 0.90 - float(roster_level - 1) * 0.010)
+	var pace_scale := maxf(0.48, (1.85 - float(round_idx - 1) * 0.11) * stage_pace)
 
+	const BOSS_TRAITS := ["split_swarm", "barrier", "frenzy", "summon"]
 	var entries: Array[Dictionary] = []
-	var is_elite_wave := wave % 5 == 0 or wave == int(lvl_cfg["target_wave"])
+	var target_w := int(lvl_cfg["target_wave"])
+	var is_final_boss_wave := (wave == target_w)
+	var is_milestone := (wave % 5 == 0 or is_final_boss_wave)
+	var extra_elite := (wave >= 4 and wave % 3 == 0)
+	var elite_count := (2 if (is_final_boss_wave and roster_level >= 14) else 1) if (is_milestone or extra_elite) else 0
 	# Secret stages use the roster of their generated battlefield.
 	var unlocked := ENEMY_UNLOCK_LEVELS.keys().filter(func(id): return roster_level >= ENEMY_UNLOCK_LEVELS[id])
 	var leader: String = unlocked.back()
-	var remaining := total - int(is_elite_wave)
-	var min_normal := maxi(1, int(ceil(float(remaining) * 0.35)))
+	var remaining := total - elite_count
+	var min_normal := maxi(1, int(ceil(float(remaining) * 0.24)))
 	var mixes := {
-		"fast": [0.22, 0.42], "shield": [0.14, 0.62], "split": [0.12, 0.58],
-		"healer": [0.08, 0.68], "heavy": [0.13, 0.72],
-		"berserker": [0.10, 0.58], "stealth": [0.10, 0.48],
+		"fast": [0.24, 0.40], "shield": [0.16, 0.58], "split": [0.14, 0.54],
+		"healer": [0.09, 0.64], "heavy": [0.15, 0.68],
+		"berserker": [0.12, 0.54], "stealth": [0.12, 0.44],
 	}
 	for enemy_id: String in unlocked:
-		if not mixes.has(enemy_id) or (is_elite_wave and enemy_id == leader):
+		if not mixes.has(enemy_id) or (elite_count > 0 and enemy_id == leader):
 			continue
 		var budget := remaining - min_normal
 		if budget <= 0:
@@ -963,7 +964,19 @@ func create_wave_definition(wave: int, level_id: int) -> Dictionary:
 		entries.append({"enemy_type": enemy_id, "count": count, "interval": float(mix[1]) * pace_scale})
 		remaining -= count
 	if remaining > 0:
-		entries.push_front({"enemy_type": "normal", "count": remaining, "interval": 0.55 * pace_scale})
-	if is_elite_wave:
-		entries.append({"enemy_type": leader, "count": 1, "interval": 1.15, "elite": true})
+		entries.push_front({"enemy_type": "normal", "count": remaining, "interval": 0.52 * pace_scale})
+	if elite_count > 0:
+		if is_final_boss_wave:
+			var primary_trait: String = BOSS_TRAITS[(roster_level - 1) % BOSS_TRAITS.size()]
+			if elite_count >= 2:
+				var secondary_trait: String = BOSS_TRAITS[(roster_level + 1) % BOSS_TRAITS.size()]
+				entries.append({"enemy_type": leader, "count": 1, "interval": 1.1, "elite": true, "is_boss": true, "boss_trait": primary_trait})
+				entries.append({"enemy_type": leader, "count": 1, "interval": 1.25, "elite": true, "is_boss": true, "boss_trait": secondary_trait})
+			else:
+				entries.append({"enemy_type": leader, "count": 1, "interval": 1.1, "elite": true, "is_boss": true, "boss_trait": primary_trait})
+		elif roster_level >= 8 and wave >= 8 and wave % 5 == 0:
+			var mid_trait: String = BOSS_TRAITS[(roster_level + wave) % BOSS_TRAITS.size()]
+			entries.append({"enemy_type": leader, "count": 1, "interval": 1.05, "elite": true, "is_boss": true, "boss_trait": mid_trait})
+		else:
+			entries.append({"enemy_type": leader, "count": elite_count, "interval": 1.0, "elite": true})
 	return {"wave": wave, "entries": entries, "total_count": total}
