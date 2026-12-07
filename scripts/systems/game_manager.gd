@@ -4,6 +4,7 @@ extends Node2D
 signal state_changed
 signal tower_selected(tower: Tower)
 signal quick_build_requested(local_pos: Vector2)
+signal banner_requested(message: String, duration: float)
 
 const INITIAL_AUTO_WAVE_DELAY := 5.0
 const BETWEEN_WAVE_AUTO_DELAY := 2.2
@@ -99,7 +100,7 @@ func reset_battle() -> void:
 	var lvl := ConfigService.get_level_config(current_level_id)
 	var hid_mod: Dictionary = lvl.get("modifier", {})
 	_active_guardian = ConfigService.get_guardian_config(SaveService.get_selected_guardian())
-	_active_base = ConfigService.get_base_for_level(current_level_id if current_level_id <= 30 else 9)
+	_active_base = ConfigService.get_base_for_level(current_level_id if current_level_id <= 30 else 25)
 	var mod_id := str(SaveService.data.get("equipped_module", "crit_lens"))
 	_equipped_module = ConfigService.get_module_config(mod_id)
 	bonus_crit_chance = float(_equipped_module.get("crit_bonus", 0.0)) + float(cmd_bonuses["crit_bonus"]) + float(_active_base.get("crit_bonus", 0.0)) + float(_active_guardian.get("crit_bonus", 0.0))
@@ -243,6 +244,26 @@ func select_build_tower_type(type_id: String) -> void:
 		build_spot_manager.set_preview(false)
 	state_changed.emit()
 
+func is_interactive_hover_at(local_pos: Vector2) -> bool:
+	if is_game_over:
+		return false
+	for drop in loot_drops:
+		if is_instance_valid(drop) and drop.position.distance_squared_to(local_pos) <= 34.0 * 34.0:
+			return true
+	if _find_tower_at(local_pos) != null:
+		return true
+	if not selected_build_tower_type.is_empty():
+		if build_spot_manager != null:
+			var snap_pos := build_spot_manager.snap_to_grid(local_pos) if build_spot_manager.is_inside_grid(local_pos) else local_pos
+			var cfg := ConfigService.get_tower_config(selected_build_tower_type)
+			return can_build_at(snap_pos) and gold >= int(cfg["cost"])
+		return false
+	if _find_enemy_at(local_pos) != null:
+		return true
+	if build_spot_manager != null and build_spot_manager.find_obstacle_at(local_pos) >= 0:
+		return true
+	return false
+
 func handle_map_hover(local_pos: Vector2) -> void:
 	for i in range(loot_drops.size() - 1, -1, -1):
 		var drop := loot_drops[i]
@@ -277,8 +298,11 @@ func handle_map_click(local_pos: Vector2) -> void:
 	var clicked_tower := _find_tower_at(local_pos)
 	if clicked_tower != null:
 		quick_build_requested.emit(Vector2.INF)
-		if selected_tower == clicked_tower and clicked_tower.can_upgrade() and gold >= clicked_tower.get_upgrade_cost():
-			upgrade_selected_tower()
+		if selected_tower == clicked_tower:
+			if clicked_tower.can_upgrade() and gold >= clicked_tower.get_upgrade_cost():
+				upgrade_selected_tower()
+			else:
+				select_tower(null)
 		else:
 			select_tower(clicked_tower)
 		return
@@ -401,8 +425,11 @@ func upgrade_selected_tower() -> bool:
 		tutorial_step = "complete"
 		SaveService.data["tutorial_completed"] = true
 		SaveService.save_data()
-	tower_selected.emit(selected_tower)
-	state_changed.emit()
+	if not selected_tower.can_upgrade():
+		select_tower(null)
+	else:
+		tower_selected.emit(selected_tower)
+		state_changed.emit()
 	return true
 
 func sell_selected_tower() -> void:
@@ -467,6 +494,7 @@ func _on_obstacle_hit(obs_pos: Vector2, amount: float) -> void:
 			SaveService.record_quest_stat("all_clears", 1)
 			SaveService.add_stamina(2, true)
 			_spawn_floating_text(res["position"] + Vector2(0.0, -24.0), "清障全清 · 金币 +100 · 体力 +2", Color("#cfe1ad"))
+			banner_requested.emit("障碍物已全部清除！金币 +100 · 体力 +2", 3.5)
 		state_changed.emit()
 
 func _tick_guardian_defense(dt: float) -> void:
@@ -903,7 +931,7 @@ func _spawn_floating_text(pos: Vector2, text: String, color: Color) -> void:
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color("#573927"))
 	lbl.add_theme_constant_override("outline_size", 5)
-	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_font_size_override("font_size", 11)
 	enemy_layer.add_child(lbl)
 	var tween := lbl.create_tween()
 	tween.set_parallel(true)

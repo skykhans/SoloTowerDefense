@@ -62,14 +62,14 @@ theme_override_constants/separation = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PaperLabel"
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 19
 horizontal_alignment = 1
 
 [node name="StageLabel" type="Label" parent="Center/Card/Content/Heading"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -80,7 +80,7 @@ theme_type_variation = &"GoldLabel"
 theme_override_colors/font_color = Color(0.8, 0.52, 0.21, 1)
 theme_override_colors/font_outline_color = Color(0.41, 0.25, 0.13, 1)
 theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 30
 horizontal_alignment = 1
 
 [node name="StatsPanel" type="PanelContainer" parent="Center/Card/Content"]
@@ -108,7 +108,7 @@ alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -127,19 +127,19 @@ alignment = 1
 
 [node name="HomeButton" type="Button" parent="Center/Card/Content/ButtonRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 48)
+custom_minimum_size = Vector2(54, 42)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 
 [node name="RetryButton" type="Button" parent="Center/Card/Content/ButtonRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 48)
+custom_minimum_size = Vector2(54, 42)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 
 [node name="NextLevelButton" type="Button" parent="Center/Card/Content/ButtonRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 48)
+custom_minimum_size = Vector2(78, 42)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_type_variation = &"ActionButton"

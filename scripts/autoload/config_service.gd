@@ -751,6 +751,27 @@ func _build_unique_obstacles(level_id: int, pts: Array[Vector2], seed_value: int
 		})
 	return result
 
+func _get_stage_towers(lvl_id: int) -> Array[String]:
+	var avail: Array[String]
+	if lvl_id <= 2:
+		avail = ["rapid", "cannon"]
+	elif lvl_id <= 4:
+		avail = ["rapid", "frost", "cannon"]
+	elif lvl_id <= 6:
+		avail = ["rapid", "burst", "frost", "cannon"]
+	elif lvl_id <= 9:
+		avail = ["rapid", "frost", "cannon", "sniper"]
+	elif lvl_id <= 12:
+		avail = ["burst", "frost", "sniper", "mortar"]
+	elif lvl_id <= 20:
+		avail = ["frost", "artillery", "sniper", "mortar"]
+	elif lvl_id <= 25:
+		avail = ["frost", "sniper", "mortar", "space_carrier"]
+	else:
+		avail = ["sniper", "mortar", "space_carrier", "ufo"]
+	avail.sort_custom(func(a: String, b: String) -> bool: return int(TOWERS[a]["cost"]) < int(TOWERS[b]["cost"]))
+	return avail
+
 func _init_levels() -> void:
 	_levels.clear()
 	_paths.clear()
@@ -759,18 +780,17 @@ func _init_levels() -> void:
 		var pts := _build_unique_path(lvl_id)
 		_paths[path_id] = pts
 		var obs := _build_unique_obstacles(lvl_id, pts, lvl_id)
+		var avail := _get_stage_towers(lvl_id)
 
-		var avail: Array[String] = []
-		for tower_id: String in TOWER_UNLOCK_LEVELS:
-			if lvl_id >= TOWER_UNLOCK_LEVELS[tower_id]:
-				avail.append(tower_id)
-		avail.sort_custom(func(a: String, b: String) -> bool: return int(TOWERS[a]["cost"]) < int(TOWERS[b]["cost"]))
-
+		var tower_cost_sum := 0
+		for tid in avail:
+			tower_cost_sum += int(TOWERS[tid]["cost"])
+		var avg_cost := float(tower_cost_sum) / float(maxi(1, avail.size()))
 		var chapter_id := ((lvl_id - 1) / 5) + 1
 		var wave_start := 1
 		var target_wave := mini(20, 12 + int((lvl_id - 1) / 3))
 		var start_lives := maxi(10, 22 - int((lvl_id - 1) / 3))
-		var start_gold := 240 + (lvl_id - 1) * 16
+		var start_gold := roundi((avg_cost * (2.5 + float(lvl_id - 1) * 0.065) + float(lvl_id - 1) * 4.0) / 10.0) * 10
 		var reward := 80 + lvl_id * 25
 
 		_levels[lvl_id] = {
@@ -808,10 +828,12 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 	var title: String = HIDDEN_NAMES[rng.randi_range(0, HIDDEN_NAMES.size() - 1)]
 	var bg_lvl := rng.randi_range(1, 30)
 	var obs := _build_unique_obstacles(bg_lvl, pts, seed_val)
-	var hidden_avail: Array[String] = []
-	for tower_id: String in TOWER_UNLOCK_LEVELS:
-		hidden_avail.append(tower_id)
-	hidden_avail.sort_custom(func(a: String, b: String) -> bool: return int(TOWERS[a]["cost"]) < int(TOWERS[b]["cost"]))
+	var hidden_avail := _get_stage_towers(maxi(bg_lvl, 21))
+	var hid_cost_sum := 0
+	for tid in hidden_avail:
+		hid_cost_sum += int(TOWERS[tid]["cost"])
+	var hid_avg := float(hid_cost_sum) / float(maxi(1, hidden_avail.size()))
+	var hid_gold := roundi((hid_avg * 3.1 + float(mod_cfg.get("extra_gold", 60))) / 10.0) * 10
 	_hidden_level = {
 		"id": 101,
 		"chapter_id": ((bg_lvl - 1) / 5) + 1,
@@ -820,7 +842,7 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 		"modifier": mod_cfg,
 		"is_hidden": true,
 		"starting_lives": 16,
-		"starting_gold": 280 + int(mod_cfg.get("extra_gold", 60)),
+		"starting_gold": hid_gold,
 		"path_id": "path-hidden",
 		"wave_start": 1,
 		"target_wave": 8,
@@ -897,11 +919,15 @@ func get_waypoints(path_id: String = "path-1") -> Array[Vector2]:
 	return result
 
 func get_base_for_level(level_id: int) -> Dictionary:
-	var tier := ((clampi(level_id, 1, 30) - 1) % 9) + 1
+	var clamped_lvl := clampi(level_id, 1, 30)
+	var tier := clampi(1 + int((clamped_lvl - 1) / 3), 1, 9)
 	var b: Dictionary = BASES.get(tier, BASES[1]).duplicate()
-	var scale_bonus := float((level_id - 1) / 9) * 0.06
-	b["dmg_mult"] = float(b["dmg_mult"]) + scale_bonus
-	b["crit_bonus"] = float(b["crit_bonus"]) + scale_bonus * 0.5
+	var progress := float(clamped_lvl - 1) / 29.0
+	b["dmg_mult"] = 1.0 + progress * 0.50
+	b["range_mult"] = 1.0 + progress * 0.22
+	b["fire_mult"] = 1.0 - progress * 0.22
+	b["crit_bonus"] = progress * 0.16
+	b["drop_bonus"] = progress * 0.10
 	return b
 
 func create_wave_definition(wave: int, level_id: int) -> Dictionary:

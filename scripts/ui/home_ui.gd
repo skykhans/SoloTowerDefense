@@ -69,8 +69,9 @@ func _ready() -> void:
 	%CloseLoadoutButton.pressed.connect(func(): loadout_overlay.visible = false)
 	%Track.points = PackedVector2Array(STAGE_POSITIONS)
 	%TrackEdge.points = %Track.points
+	_apply_stage_circle_styles()
 	_configure_action_icons()
-	Icons.set_value(start_button, str(SaveService.STAGE_ENTRY_COST))
+	Icons.set_value(start_button, "开始 · %d" % SaveService.STAGE_ENTRY_COST)
 	start_button.pressed.connect(func(): _launch_stage(_preview_level))
 	prev_chapter_button.pressed.connect(func(): _switch_chapter(-1))
 	next_chapter_button.pressed.connect(func(): _switch_chapter(1))
@@ -95,13 +96,76 @@ func _ready() -> void:
 	_refresh()
 	_refresh_chapter()
 
+func _apply_stage_circle_styles() -> void:
+	var route := get_node_or_null("StageRoute") as Control
+	if route == null or route.theme == null:
+		return
+	var stage_theme := route.theme.duplicate(true) as Theme
+	var normal_sb := _make_stage_circle_style(
+		Color(0.99, 0.94, 0.81, 0.84), Color(0.65, 0.49, 0.32, 0.42), Color(0.22, 0.16, 0.11, 0.18)
+	)
+	var hover_sb := _make_stage_circle_style(
+		Color(1.0, 0.975, 0.88, 0.93), Color(0.65, 0.49, 0.32, 0.52), Color(0.22, 0.16, 0.11, 0.22)
+	)
+	var selected_sb := _make_stage_circle_style(
+		Color(0.99, 0.80, 0.42, 0.92), Color(0.62, 0.42, 0.21, 0.72), Color(0.22, 0.16, 0.11, 0.26)
+	)
+	stage_theme.set_stylebox("normal", "Button", normal_sb)
+	stage_theme.set_stylebox("hover", "Button", hover_sb)
+	stage_theme.set_stylebox("pressed", "Button", selected_sb)
+	stage_theme.set_stylebox("hover_pressed", "Button", selected_sb)
+	route.theme = stage_theme
+
+func _make_stage_circle_style(fill: Color, border: Color, shadow: Color) -> StyleBoxTexture:
+	# Render an analytical-SDF supersampled circle so StyleBoxFlat corner joins never create a seam
+	const MARGIN := 6.0
+	const SUPERSAMPLE := 2
+	const OUT_CENTER := Vector2(31.0, 31.0)
+	const IN_CENTER := Vector2(31.0, 30.6)
+	const SH_CENTER := Vector2(31.0, 33.0)
+	var logical_w := STAGE_BUTTON_SIZE.x + MARGIN * 2.0
+	var dim := int(logical_w) * SUPERSAMPLE
+	var img := Image.create(dim, dim, false, Image.FORMAT_RGBA8)
+	var inv_s := 1.0 / float(SUPERSAMPLE)
+	var fill_p := Vector3(fill.r, fill.g, fill.b) * fill.a
+	var border_p := Vector3(border.r, border.g, border.b) * border.a
+	var sh_vec := Vector3(shadow.r, shadow.g, shadow.b)
+	for y in range(dim):
+		var py := (float(y) + 0.5) * inv_s - MARGIN
+		for x in range(dim):
+			var px := (float(x) + 0.5) * inv_s - MARGIN
+			var p := Vector2(px, py)
+			var outer_d := p.distance_to(OUT_CENTER) - 30.8
+			var inner_d := p.distance_to(IN_CENTER) - 29.4
+			var outer_cov := clampf(0.5 - outer_d, 0.0, 1.0)
+			var inner_cov := clampf(0.5 - inner_d, 0.0, 1.0)
+			var fg_a := lerpf(border.a, fill.a, inner_cov) * outer_cov
+			var fg_p := border_p.lerp(fill_p, inner_cov) * outer_cov
+			var sh_d := p.distance_to(SH_CENTER) - 30.8
+			var sh_falloff := 1.0 - smoothstep(-1.0, 5.5, sh_d)
+			var sh_outside := clampf((outer_d + 1.5) / 2.5, 0.0, 1.0)
+			var sh_a := shadow.a * sh_falloff * sh_outside
+			var out_a := fg_a + sh_a * (1.0 - fg_a)
+			if out_a <= 0.0001:
+				img.set_pixel(x, y, Color(fill.r, fill.g, fill.b, 0.0))
+			else:
+				var out_p := fg_p + sh_vec * (sh_a * (1.0 - fg_a))
+				img.set_pixel(x, y, Color(out_p.x / out_a, out_p.y / out_a, out_p.z / out_a, out_a))
+	var sb := StyleBoxTexture.new()
+	sb.texture = ImageTexture.create_from_image(img)
+	sb.expand_margin_left = MARGIN
+	sb.expand_margin_top = MARGIN
+	sb.expand_margin_right = MARGIN
+	sb.expand_margin_bottom = MARGIN
+	return sb
+
 func _configure_action_icons() -> void:
-	Icons.apply(start_button, Icons.Kind.PLAY, "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST, 34)
-	Icons.apply(codex_button, Icons.Kind.BOOK, "图鉴")
-	Icons.apply(quests_button, Icons.Kind.QUESTS, "任务")
-	Icons.apply(%LoadoutButton, Icons.Kind.LOADOUT, "出战配置")
-	Icons.apply(prev_chapter_button, Icons.Kind.PREV, "上一章")
-	Icons.apply(next_chapter_button, Icons.Kind.NEXT, "下一章")
+	Icons.apply(start_button, Icons.Kind.PLAY, "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST, 24)
+	Icons.apply(codex_button, Icons.Kind.BOOK, "图鉴", 22)
+	Icons.apply(quests_button, Icons.Kind.QUESTS, "任务", 22)
+	Icons.apply(%LoadoutButton, Icons.Kind.LOADOUT, "出战配置", 22)
+	Icons.apply(prev_chapter_button, Icons.Kind.PREV, "上一章", 20)
+	Icons.apply(next_chapter_button, Icons.Kind.NEXT, "下一章", 20)
 	Icons.apply(quick_start_button, Icons.Kind.PIN, "挑战推荐关卡", 22)
 	Icons.apply(hidden_stage_button, Icons.Kind.PORTAL, "挑战秘境", 22)
 	Icons.apply(reroll_hidden_button, Icons.Kind.RESTART, "刷新秘境", 22)
@@ -376,10 +440,11 @@ func _render_codex() -> void:
 				})
 		"bases":
 			for i in range(1, 10):
-				var b := ConfigService.get_base_for_level(i)
+				var b: Dictionary = ConfigService.BASES[i]
+				var unlock_lvl := 1 + (i - 1) * 3
 				items.append({
 					"name": str(b["name"]),
-					"desc": "第 %d 关起解锁 | 伤害 %.0f%% | 射程 %.0f%%" % [i, float(b["dmg_mult"]) * 100.0, float(b["range_mult"]) * 100.0],
+					"desc": "第 %d 关起解锁 | 伤害 %.0f%% | 射程 %.0f%%" % [unlock_lvl, float(b["dmg_mult"]) * 100.0, float(b["range_mult"]) * 100.0],
 					"tex": "res://assets/textures/towers/tower-base-placeholder.png",
 					"tint": b.get("color", Color.WHITE),
 				})
@@ -457,7 +522,7 @@ func _render_quests() -> void:
 
 		var t_lbl := Label.new()
 		t_lbl.theme_type_variation = &"PaperLabel"
-		t_lbl.add_theme_font_size_override("font_size", 16)
+		t_lbl.add_theme_font_size_override("font_size", 13)
 		t_lbl.text = "%s (%d/%d)" % [str(q["name"]), int(st["current"]), int(st["target"])]
 		info.add_child(t_lbl)
 
@@ -471,7 +536,7 @@ func _render_quests() -> void:
 			reward_parts.append("%s×%d" % [str(ConfigService.get_battle_item_config(str(ik))["name"]), int(ritems[ik])])
 		var d_lbl := Label.new()
 		d_lbl.theme_type_variation = &"MutedLabel"
-		d_lbl.add_theme_font_size_override("font_size", 12)
+		d_lbl.add_theme_font_size_override("font_size", 11)
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.text = "%s  |  奖励: %s" % [str(q["desc"]), " ".join(reward_parts)]
 		info.add_child(d_lbl)

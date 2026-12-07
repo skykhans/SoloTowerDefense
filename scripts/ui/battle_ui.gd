@@ -48,7 +48,13 @@ const Icons := preload("res://scripts/ui/ui_icons.gd")
 var _build_buttons: Dictionary = {}
 var _last_phase: String = ""
 var _wave_banner_timer: float = 0.0
+var _notice_banner_timer: float = 0.0
+var _notice_banner_text: String = ""
 var _build_level: int = 0
+var _has_hover_pos: bool = false
+var _last_hover_global_pos: Vector2 = Vector2.ZERO
+var _last_vp_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
+var _quick_build_pos: Vector2 = Vector2.INF
 
 func _ready() -> void:
 	_configure_action_icons()
@@ -86,6 +92,7 @@ func _ready() -> void:
 		game_manager.state_changed.connect(_refresh_ui)
 		game_manager.tower_selected.connect(_on_tower_selected)
 		game_manager.quick_build_requested.connect(_on_quick_build_requested)
+		game_manager.banner_requested.connect(_on_banner_requested)
 
 	_refresh_ui()
 	_on_tower_selected(null)
@@ -96,10 +103,10 @@ func _configure_action_icons() -> void:
 	Icons.apply(speed_button, Icons.Kind.SPEED, "切换倍速")
 	Icons.apply(pause_button, Icons.Kind.PAUSE, "暂停")
 	Icons.apply(menu_button, Icons.Kind.SETTINGS, "设置")
-	Icons.apply(target_mode_button, Icons.Kind.TARGET, "切换攻击目标")
-	Icons.apply(upgrade_button, Icons.Kind.UPGRADE, "升级炮台")
-	Icons.apply(sell_button, Icons.Kind.SELL, "出售炮台")
-	Icons.apply(close_panel_button, Icons.Kind.CLOSE, "关闭炮台详情")
+	Icons.apply(target_mode_button, Icons.Kind.TARGET, "切换攻击目标", 20)
+	Icons.apply(upgrade_button, Icons.Kind.UPGRADE, "升级炮台", 20)
+	Icons.apply(sell_button, Icons.Kind.SELL, "出售炮台", 20)
+	Icons.apply(close_panel_button, Icons.Kind.CLOSE, "关闭炮台详情", 20)
 	Icons.apply(auto_wave_button, Icons.Kind.AUTO, "自动开波")
 	Icons.apply(default_speed_button, Icons.Kind.SPEED, "默认倍速")
 	Icons.apply_texture(crit_text_button, preload("res://assets/textures/ui/icon_crit.png"), "暴击飘字", 26)
@@ -108,15 +115,21 @@ func _configure_action_icons() -> void:
 	Icons.apply(help_button, Icons.Kind.HELP, "操作帮助")
 	Icons.apply(restart_button, Icons.Kind.RESTART, "重开本局")
 	Icons.apply(quit_game_button, Icons.Kind.EXIT, "退出游戏")
-	Icons.apply(resume_button, Icons.Kind.PLAY, "继续游戏", 32)
+	Icons.apply(resume_button, Icons.Kind.PLAY, "继续游戏", 24)
 
 func _process(delta: float) -> void:
+	if _notice_banner_timer > 0.0:
+		_notice_banner_timer = maxf(0.0, _notice_banner_timer - delta)
+		if _notice_banner_timer == 0.0:
+			_notice_banner_text = ""
+			_refresh_ui()
 	if _wave_banner_timer > 0.0:
 		_wave_banner_timer = maxf(0.0, _wave_banner_timer - delta)
 		if _wave_banner_timer == 0.0:
 			_refresh_ui()
 	if game_manager != null and game_manager.has_active_item_cooldowns():
 		_refresh_skill_buttons()
+	_update_map_cursor()
 
 func _rebuild_tower_buttons() -> void:
 	for child in build_bar.get_children():
@@ -140,12 +153,12 @@ func _rebuild_tower_buttons() -> void:
 func _create_build_button(type_id: String, cfg: Dictionary) -> Button:
 	var button := Button.new()
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.custom_minimum_size = Vector2(52, 48)
-	button.add_theme_font_size_override("font_size", 13)
+	button.custom_minimum_size = Vector2(48, 44)
+	button.add_theme_font_size_override("font_size", 11)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.expand_icon = true
-	button.add_theme_constant_override("icon_max_width", 30)
+	button.add_theme_constant_override("icon_max_width", 26)
 	button.icon = load(Tower.get_tier_texture_path(type_id, 1))
 	button.text = str(cfg["cost"])
 	button.tooltip_text = str(cfg["name"])
@@ -191,12 +204,21 @@ func _refresh_ui() -> void:
 
 	if game_manager.is_paused:
 		banner_panel.visible = true
-		tutorial_label.text = "已暂停 · 仍可建塔、升级或标记障碍"
+		tutorial_label.text = "已暂停"
+	elif _notice_banner_timer > 0.0 and not _notice_banner_text.is_empty():
+		banner_panel.visible = true
+		tutorial_label.text = _notice_banner_text
 	elif _wave_banner_timer > 0.0 and game_manager.phase == "spawning" and (game_manager.wave % 5 == 0 or game_manager.wave == target_w):
 		banner_panel.visible = true
 		tutorial_label.text = "第 %02d 波 · 精英来袭" % game_manager.wave
 	else:
 		banner_panel.visible = false
+	if banner_panel.visible:
+		banner_panel.reset_size()
+		var vp_w := get_viewport_rect().size.x
+		if vp_w <= 0.0:
+			vp_w = 1280.0
+		banner_panel.position = Vector2((vp_w - banner_panel.size.x) * 0.5, 66.0)
 
 	for type_id_key in _build_buttons.keys():
 		var type_id := str(type_id_key)
@@ -289,8 +311,14 @@ func _update_item_button(btn: Button, item_id: String, active_rem: float = 0.0) 
 
 func _on_quick_build_requested(local_pos: Vector2) -> void:
 	if local_pos == Vector2.INF:
+		_quick_build_pos = Vector2.INF
 		quick_build_popup.visible = false
 		return
+	if quick_build_popup.visible and _quick_build_pos.distance_squared_to(local_pos) <= 1.0:
+		_quick_build_pos = Vector2.INF
+		quick_build_popup.visible = false
+		return
+	_quick_build_pos = local_pos
 	for child in quick_build_row.get_children():
 		quick_build_row.remove_child(child)
 		child.queue_free()
@@ -303,6 +331,7 @@ func _on_quick_build_requested(local_pos: Vector2) -> void:
 		var qbtn := _create_build_button(tid, cfg)
 		qbtn.disabled = game_manager.gold < cost
 		qbtn.pressed.connect(func():
+			_quick_build_pos = Vector2.INF
 			quick_build_popup.visible = false
 			game_manager.create_tower(tid, local_pos)
 		)
@@ -378,12 +407,44 @@ func _on_vfx_toggled() -> void:
 	SaveService.save_data()
 	_refresh_settings_labels()
 
+func _on_banner_requested(message: String, duration: float) -> void:
+	_notice_banner_text = message
+	_notice_banner_timer = maxf(0.5, duration)
+	_refresh_ui()
+
+func _apply_map_cursor(interactive: bool) -> void:
+	var shape := Control.CURSOR_POINTING_HAND if interactive else Control.CURSOR_ARROW
+	if map_input_area.mouse_default_cursor_shape != shape:
+		map_input_area.mouse_default_cursor_shape = shape
+		if DisplayServer.get_name() != "headless" and get_viewport().gui_get_hovered_control() == map_input_area:
+			DisplayServer.cursor_set_shape(DisplayServer.CURSOR_POINTING_HAND if interactive else DisplayServer.CURSOR_ARROW)
+
+func _update_map_cursor() -> void:
+	if game_manager == null or map_root == null:
+		return
+	var vp := get_viewport()
+	var vp_mouse := vp.get_mouse_position()
+	if _last_vp_mouse_pos.x < 0.0:
+		_last_vp_mouse_pos = vp_mouse
+	elif get_viewport_rect().has_point(vp_mouse) and vp_mouse != _last_vp_mouse_pos:
+		_last_vp_mouse_pos = vp_mouse
+		_last_hover_global_pos = vp_mouse
+		_has_hover_pos = true
+	if vp.gui_get_hovered_control() != map_input_area or not _has_hover_pos:
+		_apply_map_cursor(false)
+		return
+	var local_pos := map_root.to_local(_last_hover_global_pos)
+	_apply_map_cursor(game_manager.is_interactive_hover_at(local_pos))
+
 func _on_map_gui_input(event: InputEvent) -> void:
 	if game_manager == null or map_root == null:
 		return
 	if event is InputEventMouseMotion:
+		_last_hover_global_pos = event.global_position
+		_has_hover_pos = true
 		var local_pos := map_root.to_local(event.global_position)
 		game_manager.handle_map_hover(local_pos)
+		_apply_map_cursor(game_manager.is_interactive_hover_at(local_pos))
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			game_manager.select_build_tower_type("")

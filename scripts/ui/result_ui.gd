@@ -22,9 +22,9 @@ const STAMINA_ICON := preload("res://assets/textures/ui/icon_stamina.png")
 var _next_level_id: int = 0
 
 func _ready() -> void:
-	Icons.apply(home_button, Icons.Kind.HOME, "返回选关", 30)
-	Icons.apply(retry_button, Icons.Kind.RESTART, "再战一次", 30)
-	Icons.apply(next_level_button, Icons.Kind.NEXT, "下一关", 30)
+	Icons.apply(home_button, Icons.Kind.HOME, "返回选关", 24)
+	Icons.apply(retry_button, Icons.Kind.RESTART, "再战一次", 24)
+	Icons.apply(next_level_button, Icons.Kind.NEXT, "下一关", 24)
 	home_button.pressed.connect(_on_home_pressed)
 	retry_button.pressed.connect(_start_battle)
 	next_level_button.pressed.connect(func(): _start_battle(_next_level_id))
@@ -110,7 +110,7 @@ func _add_stat(row: HFlowContainer, texture: Texture2D, value: String, hint: Str
 	entry.tooltip_text = hint
 	entry.accessibility_name = hint
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(24, 24)
+	icon.custom_minimum_size = Vector2(20, 20)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	icon.texture = texture

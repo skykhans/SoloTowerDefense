@@ -7,8 +7,23 @@
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_gold.png" id="7_gold"]
 
 [sub_resource type="StyleBoxFlat" id="StageNormal"]
-bg_color = Color(0.99, 0.94, 0.81, 0.96)
-shadow_color = Color(0.22, 0.16, 0.11, 0.22)
+bg_color = Color(0.99, 0.94, 0.81, 0.82)
+shadow_color = Color(0.22, 0.16, 0.11, 0.18)
+shadow_size = 5
+shadow_offset = Vector2(0, 2)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.65, 0.49, 0.32, 0.38)
+corner_radius_top_left = 30
+corner_radius_top_right = 30
+corner_radius_bottom_left = 30
+corner_radius_bottom_right = 30
+
+[sub_resource type="StyleBoxFlat" id="StageHover"]
+bg_color = Color(1, 0.975, 0.88, 0.92)
+shadow_color = Color(0.22, 0.16, 0.11, 0.20)
 shadow_size = 5
 shadow_offset = Vector2(0, 2)
 border_width_left = 1
@@ -16,28 +31,13 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 2
 border_color = Color(0.65, 0.49, 0.32, 0.48)
-corner_radius_top_left = 31
-corner_radius_top_right = 31
-corner_radius_bottom_left = 31
-corner_radius_bottom_right = 31
-
-[sub_resource type="StyleBoxFlat" id="StageHover"]
-bg_color = Color(1, 0.975, 0.88, 1)
-shadow_color = Color(0.22, 0.16, 0.11, 0.24)
-shadow_size = 5
-shadow_offset = Vector2(0, 2)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 2
-border_color = Color(0.65, 0.49, 0.32, 0.56)
-corner_radius_top_left = 31
-corner_radius_top_right = 31
-corner_radius_bottom_left = 31
-corner_radius_bottom_right = 31
+corner_radius_top_left = 30
+corner_radius_top_right = 30
+corner_radius_bottom_left = 30
+corner_radius_bottom_right = 30
 
 [sub_resource type="StyleBoxFlat" id="StageSelected"]
-bg_color = Color(0.99, 0.80, 0.42, 1)
+bg_color = Color(0.99, 0.80, 0.42, 0.90)
 shadow_color = Color(0.22, 0.16, 0.11, 0.24)
 shadow_size = 5
 shadow_offset = Vector2(0, 2)
@@ -46,10 +46,10 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 2
 border_color = Color(0.62, 0.42, 0.21, 0.65)
-corner_radius_top_left = 31
-corner_radius_top_right = 31
-corner_radius_bottom_left = 31
-corner_radius_bottom_right = 31
+corner_radius_top_left = 30
+corner_radius_top_right = 30
+corner_radius_bottom_left = 30
+corner_radius_bottom_right = 30
 
 [sub_resource type="StyleBoxEmpty" id="StageFocus"]
 
@@ -59,7 +59,7 @@ Button/colors/font_focus_color = Color(0.29, 0.20, 0.10, 1)
 Button/colors/font_hover_color = Color(0.29, 0.20, 0.10, 1)
 Button/colors/font_hover_pressed_color = Color(0.29, 0.20, 0.10, 1)
 Button/colors/font_pressed_color = Color(0.29, 0.20, 0.10, 1)
-Button/font_sizes/font_size = 20
+Button/font_sizes/font_size = 15
 Button/styles/focus = SubResource("StageFocus")
 Button/styles/hover = SubResource("StageHover")
 Button/styles/hover_pressed = SubResource("StageSelected")
@@ -95,11 +95,11 @@ anchor_right = 1.0
 offset_left = 250.0
 offset_top = 14.0
 offset_right = -144.0
-offset_bottom = 58.0
+offset_bottom = 54.0
 grow_horizontal = 2
 mouse_filter = 2
-theme_override_constants/separation = 10
-custom_minimum_size = Vector2(0, 44)
+theme_override_constants/separation = 8
+custom_minimum_size = Vector2(0, 40)
 
 [node name="Brand" type="PanelContainer" parent="Header"]
 layout_mode = 2
@@ -108,10 +108,10 @@ mouse_filter = 2
 [node name="Row" type="HBoxContainer" parent="Header/Brand"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 6
 
 [node name="Logo" type="TextureRect" parent="Header/Brand/Row"]
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
 texture = ExtResource("4_logo")
 expand_mode = 1
@@ -120,7 +120,7 @@ stretch_mode = 5
 [node name="GameTitle" type="Label" parent="Header/Brand/Row"]
 layout_mode = 2
 theme_type_variation = &"PaperLabel"
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 14
 text = "保卫地球"
 
 [node name="Spacer" type="Control" parent="Header"]
@@ -138,7 +138,7 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 
 [node name="StaminaIcon" type="TextureRect" parent="Header/Status/Row"]
-custom_minimum_size = Vector2(18, 18)
+custom_minimum_size = Vector2(16, 16)
 layout_mode = 2
 texture = ExtResource("6_stamina")
 expand_mode = 1
@@ -147,12 +147,12 @@ stretch_mode = 5
 [node name="StaminaLabel" type="Label" parent="Header/Status/Row"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "100/100"
 unique_name_in_owner = true
 
 [node name="GoldIcon" type="TextureRect" parent="Header/Status/Row"]
-custom_minimum_size = Vector2(18, 18)
+custom_minimum_size = Vector2(16, 16)
 layout_mode = 2
 texture = ExtResource("7_gold")
 expand_mode = 1
@@ -161,33 +161,33 @@ stretch_mode = 5
 [node name="CoinsLabel" type="Label" parent="Header/Status/Row"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "0"
 unique_name_in_owner = true
 
 [node name="SummaryLabel" type="Label" parent="Header/Status/Row"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "★ 0/90 · Lv.1"
 unique_name_in_owner = true
 
 [node name="CodexButton" type="Button" parent="Header"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(46, 38)
+custom_minimum_size = Vector2(40, 36)
 layout_mode = 2
 
 [node name="QuestsButton" type="Button" parent="Header"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(66, 38)
+custom_minimum_size = Vector2(56, 36)
 layout_mode = 2
 
 [node name="LoadoutButton" type="Button" parent="Header"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(46, 38)
+custom_minimum_size = Vector2(40, 36)
 layout_mode = 2
 
 [node name="Chapter" type="PanelContainer" parent="."]
@@ -197,9 +197,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -146.0
-offset_top = -362.0
-offset_right = 146.0
+offset_left = -134.0
+offset_top = -356.0
+offset_right = 134.0
 offset_bottom = -316.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -211,24 +211,24 @@ theme_override_constants/separation = 6
 [node name="PrevChapterButton" type="Button" parent="Chapter/Row"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 14
 
 [node name="ChapterTitleLabel" type="Label" parent="Chapter/Row"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"PaperLabel"
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 
 [node name="NextChapterButton" type="Button" parent="Chapter/Row"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 14
 
 [node name="StageRoute" type="Control" parent="."]
 layout_mode = 1
@@ -282,7 +282,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -400.0
-offset_top = -132.0
+offset_top = -104.0
 offset_right = 400.0
 offset_bottom = -16.0
 grow_horizontal = 2
@@ -290,16 +290,17 @@ grow_vertical = 0
 
 [node name="Column" type="VBoxContainer" parent="Dock"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="Main" type="HBoxContainer" parent="Dock/Column"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 
 [node name="StageInfo" type="VBoxContainer" parent="Dock/Column/Main"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
 alignment = 1
 theme_override_constants/separation = 2
 
@@ -307,54 +308,59 @@ theme_override_constants/separation = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PaperLabel"
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 16
 
 [node name="StageDetails" type="Label" parent="Dock/Column/Main/StageInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 11
 
 [node name="StartButton" type="Button" parent="Dock/Column/Main"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(96, 48)
+custom_minimum_size = Vector2(160, 48)
 layout_mode = 2
+size_flags_horizontal = 4
 size_flags_vertical = 4
 theme_type_variation = &"ActionButton"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 
-[node name="Footer" type="HBoxContainer" parent="Dock/Column"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="ToastLabel" type="Label" parent="Dock/Column/Footer"]
-unique_name_in_owner = true
+[node name="QuickTools" type="HBoxContainer" parent="Dock/Column/Main"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="QuickStartButton" type="Button" parent="Dock/Column/Main/QuickTools"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+
+[node name="HiddenStageButton" type="Button" parent="Dock/Column/Main/QuickTools"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(58, 36)
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+
+[node name="RerollHiddenButton" type="Button" parent="Dock/Column/Main/QuickTools"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+
+[node name="ToastLabel" type="Label" parent="Dock/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 theme_type_variation = &"WarningLabel"
-theme_override_font_sizes/font_size = 13
-
-[node name="QuickStartButton" type="Button" parent="Dock/Column/Footer"]
-unique_name_in_owner = true
-mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(42, 34)
-layout_mode = 2
-theme_type_variation = &"SmallButton"
-
-[node name="HiddenStageButton" type="Button" parent="Dock/Column/Footer"]
-unique_name_in_owner = true
-mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(60, 34)
-layout_mode = 2
-theme_type_variation = &"SmallButton"
-
-[node name="RerollHiddenButton" type="Button" parent="Dock/Column/Footer"]
-unique_name_in_owner = true
-mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(42, 34)
-layout_mode = 2
-theme_type_variation = &"SmallButton"
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
 
 [node name="LoadoutOverlay" type="ColorRect" parent="."]
 layout_mode = 1
@@ -391,7 +397,7 @@ theme_override_constants/separation = 10
 [node name="Title" type="Label" parent="LoadoutOverlay/Center/Card/Column/Header"]
 layout_mode = 2
 theme_type_variation = &"PaperLabel"
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 15
 text = "出战配置"
 size_flags_horizontal = 3
 
@@ -404,7 +410,7 @@ layout_mode = 2
 [node name="GuardianLabel" type="Label" parent="LoadoutOverlay/Center/Card/Column"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "守护角色"
 
 [node name="GuardianBar" type="HBoxContainer" parent="LoadoutOverlay/Center/Card/Column"]
@@ -415,7 +421,7 @@ unique_name_in_owner = true
 [node name="ModuleLabel" type="Label" parent="LoadoutOverlay/Center/Card/Column"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "装备"
 
 [node name="ModuleBar" type="HBoxContainer" parent="LoadoutOverlay/Center/Card/Column"]
@@ -547,7 +553,7 @@ theme_override_constants/separation = 12
 theme_type_variation = &"PaperLabel"
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 16
 text = "战术手枪"
 autowrap_mode = 3
 
@@ -563,7 +569,7 @@ size_flags_horizontal = 0
 theme_type_variation = &"PaperLabel"
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 text = "高射速轻型哨戒"
 autowrap_mode = 3
 
@@ -610,7 +616,7 @@ theme_type_variation = &"PaperLabel"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 15
 text = "任务奖励"
 
 [node name="CloseQuestsButton" type="Button" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox/Header"]
