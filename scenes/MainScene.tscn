@@ -206,9 +206,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -470.0
-offset_top = -68.0
-offset_right = 470.0
+offset_left = 0.0
+offset_top = -60.0
+offset_right = 0.0
 offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -216,29 +216,15 @@ grow_vertical = 0
 [node name="BottomHBox" type="HBoxContainer" parent="HUD/BattleUI/BottomBar"]
 layout_mode = 2
 theme_override_constants/separation = 8
-
-[node name="TowerGroup" type="HBoxContainer" parent="HUD/BattleUI/BottomBar/BottomHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 12
-
-[node name="TowerLabel" type="Label" parent="HUD/BattleUI/BottomBar/BottomHBox/TowerGroup"]
-layout_mode = 2
-text = "炮台"
-
-[node name="BuildBar" type="HBoxContainer" parent="HUD/BattleUI/BottomBar/BottomHBox/TowerGroup"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
 alignment = 1
 
 [node name="ItemGroup" type="HBoxContainer" parent="HUD/BattleUI/BottomBar/BottomHBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="ItemLabel" type="Label" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
 text = "道具"
 
 [node name="SkillBar" type="HBoxContainer" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup"]
@@ -248,8 +234,10 @@ theme_override_constants/separation = 5
 [node name="OrbitalButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 48)
+custom_minimum_size = Vector2(58, 42)
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
+theme_override_constants/icon_max_width = 20
 text = "×5"
 icon = ExtResource("14_orbital")
 expand_icon = true
@@ -257,8 +245,10 @@ expand_icon = true
 [node name="FreezeButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 48)
+custom_minimum_size = Vector2(58, 42)
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
+theme_override_constants/icon_max_width = 20
 text = "×5"
 icon = ExtResource("18_freeze")
 expand_icon = true
@@ -266,8 +256,10 @@ expand_icon = true
 [node name="OverclockButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 48)
+custom_minimum_size = Vector2(58, 42)
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
+theme_override_constants/icon_max_width = 20
 text = "×5"
 icon = ExtResource("19_shield")
 expand_icon = true
@@ -275,8 +267,10 @@ expand_icon = true
 [node name="HealButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 48)
+custom_minimum_size = Vector2(58, 42)
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
+theme_override_constants/icon_max_width = 20
 text = "×5"
 icon = ExtResource("20_heal")
 expand_icon = true
@@ -284,8 +278,10 @@ expand_icon = true
 [node name="BoostButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/ItemGroup/SkillBar"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 48)
+custom_minimum_size = Vector2(58, 42)
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
+theme_override_constants/icon_max_width = 20
 text = "80"
 icon = ExtResource("16_boost")
 expand_icon = true
@@ -309,12 +305,12 @@ theme_type_variation = &"PaperPanel"
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
-offset_right = 224.0
-offset_bottom = 220.0
+offset_right = 250.0
+offset_bottom = 118.0
 
 [node name="VBox" type="VBoxContainer" parent="HUD/BattleUI/TowerPanel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
 [node name="TowerHeader" type="HBoxContainer" parent="HUD/BattleUI/TowerPanel/VBox"]
 layout_mode = 2
@@ -324,6 +320,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
+size_flags_vertical = 4
 expand_mode = 1
 stretch_mode = 5
 
@@ -334,30 +331,40 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "炮塔信息"
 
-[node name="TargetModeButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox"]
+[node name="ClosePanelButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox/TowerHeader"]
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SmallButton"
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 0
+
+[node name="ActionRow" type="HBoxContainer" parent="HUD/BattleUI/TowerPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="TargetModeButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox/ActionRow"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 32)
+custom_minimum_size = Vector2(78, 32)
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
 
-[node name="UpgradeButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox"]
+[node name="UpgradeButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox/ActionRow"]
 mouse_default_cursor_shape = 2
 theme_type_variation = &"ActionButton"
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 34)
+custom_minimum_size = Vector2(68, 32)
 layout_mode = 2
+theme_override_font_sizes/font_size = 11
 
-[node name="SellButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox"]
+[node name="SellButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox/ActionRow"]
 mouse_default_cursor_shape = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 32)
+custom_minimum_size = Vector2(68, 32)
 layout_mode = 2
-
-[node name="ClosePanelButton" type="Button" parent="HUD/BattleUI/TowerPanel/VBox"]
-mouse_default_cursor_shape = 2
-unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 30)
-layout_mode = 2
+theme_override_font_sizes/font_size = 11
 
 [node name="SettingsOverlay" type="ColorRect" parent="HUD/BattleUI"]
 unique_name_in_owner = true

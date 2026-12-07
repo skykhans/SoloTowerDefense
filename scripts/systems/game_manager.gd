@@ -396,6 +396,7 @@ func create_tower(type_id: String, pos: Vector2) -> Tower:
 	selected_build_tower_type = ""
 	if build_spot_manager != null:
 		build_spot_manager.set_preview(false)
+		build_spot_manager.set_quick_build_marker(Vector2.INF)
 	select_tower(tower)
 	state_changed.emit()
 	return tower

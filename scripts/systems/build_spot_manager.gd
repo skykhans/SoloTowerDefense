@@ -37,6 +37,7 @@ var show_preview: bool = false
 var preview_valid: bool = false
 var preview_range: float = 0.0
 var preview_tex: Texture2D = null
+var quick_build_pos: Vector2 = Vector2.INF
 
 func is_inside_grid(pos: Vector2) -> bool:
 	return pos.x >= MAP_MIN_X and pos.x <= MAP_MAX_X and pos.y >= MAP_MIN_Y and pos.y <= MAP_MAX_Y
@@ -50,6 +51,7 @@ func load_level(level_id: int) -> void:
 	var level := ConfigService.get_level_config(level_id)
 	obstacles.clear()
 	target_obstacle_index = -1
+	quick_build_pos = Vector2.INF
 	# Fix hidden level 101 scaling bug by clamping effective scaling tier
 	var eff_lvl := 12 if level_id == 101 else clampi(level_id, 1, 30)
 	var base_hp := 150.0 + float(eff_lvl) * 30.0
@@ -76,6 +78,11 @@ func set_preview(active: bool, pos: Vector2 = Vector2.ZERO, valid: bool = false,
 	preview_range = range_radius
 	preview_tex = tex
 	queue_redraw()
+
+func set_quick_build_marker(pos: Vector2 = Vector2.INF) -> void:
+	if quick_build_pos != pos:
+		quick_build_pos = pos
+		queue_redraw()
 
 func find_obstacle_at(pos: Vector2) -> int:
 	for i in range(obstacles.size()):
@@ -201,3 +208,19 @@ func _draw() -> void:
 			draw_arc(hover_pos, preview_range, 0.0, TAU, 48, Color(border.r, border.g, border.b, 0.62), 2.0)
 		if preview_tex != null:
 			draw_texture_rect(preview_tex, Rect2(hover_pos - Vector2(24.0, 24.0), Vector2(48.0, 48.0)), false, Color(1, 1, 1, 0.82) if preview_valid else Color(1, 0.45, 0.45, 0.72))
+
+	if quick_build_pos != Vector2.INF:
+		var box_sz := Vector2(CELL_SIZE * 0.88, CELL_SIZE * 0.88)
+		var cell_rect := Rect2(quick_build_pos - box_sz * 0.5, box_sz)
+		var outer := StyleBoxFlat.new()
+		outer.bg_color = Color(0.286, 0.451, 0.290, 0.24)
+		outer.border_color = Color("#3f5c3f")
+		outer.set_corner_radius_all(10)
+		outer.set_border_width_all(2)
+		draw_style_box(outer, cell_rect)
+		var inner := StyleBoxFlat.new()
+		inner.bg_color = Color(0, 0, 0, 0)
+		inner.border_color = Color(0.99, 0.94, 0.81, 0.88)
+		inner.set_corner_radius_all(8)
+		inner.set_border_width_all(1)
+		draw_style_box(inner, cell_rect.grow(-3.0))

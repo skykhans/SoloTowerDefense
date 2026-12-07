@@ -67,11 +67,10 @@ func _ready() -> void:
 
 	%LoadoutButton.pressed.connect(func(): loadout_overlay.visible = true)
 	%CloseLoadoutButton.pressed.connect(func(): loadout_overlay.visible = false)
-	%Track.points = PackedVector2Array(STAGE_POSITIONS)
-	%TrackEdge.points = %Track.points
+	_build_stage_tracks()
 	_apply_stage_circle_styles()
 	_configure_action_icons()
-	Icons.set_value(start_button, "开始 · %d" % SaveService.STAGE_ENTRY_COST)
+	Icons.set_value(start_button, "")
 	start_button.pressed.connect(func(): _launch_stage(_preview_level))
 	prev_chapter_button.pressed.connect(func(): _switch_chapter(-1))
 	next_chapter_button.pressed.connect(func(): _switch_chapter(1))
@@ -95,6 +94,54 @@ func _ready() -> void:
 	SaveService.stamina_changed.connect(_on_stamina_changed)
 	_refresh()
 	_refresh_chapter()
+
+func _build_stage_tracks() -> void:
+	# Render connecting segments with a GPU-filtered cross-section texture so angled lines have zero jaggies
+	var route := get_node_or_null("StageRoute") as Control
+	if route == null or STAGE_POSITIONS.size() < 2:
+		return
+	var edge_base: Line2D = %TrackEdge
+	var fill_base: Line2D = %Track
+	edge_base.visible = false
+	fill_base.visible = false
+	var tex := _build_track_cross_section_texture(fill_base.default_color, edge_base.default_color)
+	var insert_idx := stage_row.get_index()
+	for i in range(STAGE_POSITIONS.size() - 1):
+		var a: Vector2 = STAGE_POSITIONS[i]
+		var b: Vector2 = STAGE_POSITIONS[i + 1]
+		var dir := (b - a).normalized()
+		var seg := Line2D.new()
+		seg.width = 14.0
+		seg.default_color = Color.WHITE
+		seg.texture = tex
+		seg.texture_mode = Line2D.LINE_TEXTURE_STRETCH
+		seg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		seg.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
+		seg.begin_cap_mode = Line2D.LINE_CAP_NONE
+		seg.end_cap_mode = Line2D.LINE_CAP_NONE
+		seg.points = PackedVector2Array([a + dir * 30.6, b - dir * 30.6])
+		route.add_child(seg)
+		route.move_child(seg, insert_idx)
+		insert_idx += 1
+
+func _build_track_cross_section_texture(fill: Color, border: Color) -> ImageTexture:
+	const H := 64
+	const HALF_SPAN := 7.0
+	var img := Image.create(2, H, false, Image.FORMAT_RGBA8)
+	var fill_p := Vector3(fill.r, fill.g, fill.b) * fill.a
+	var border_p := Vector3(border.r, border.g, border.b) * border.a
+	for y in range(H):
+		var dist := absf((float(y) + 0.5) / float(H) * (HALF_SPAN * 2.0) - HALF_SPAN)
+		var core_cov := clampf(1.0 - smoothstep(2.0, 2.9, dist), 0.0, 1.0)
+		var outer_cov := clampf(1.0 - smoothstep(4.3, 5.7, dist), 0.0, 1.0)
+		var out_a := lerpf(border.a, fill.a, core_cov) * outer_cov
+		var col := Color(fill.r, fill.g, fill.b, 0.0)
+		if out_a > 0.0001:
+			var out_p := border_p.lerp(fill_p, core_cov) * outer_cov
+			col = Color(out_p.x / out_a, out_p.y / out_a, out_p.z / out_a, out_a)
+		img.set_pixel(0, y, col)
+		img.set_pixel(1, y, col)
+	return ImageTexture.create_from_image(img)
 
 func _apply_stage_circle_styles() -> void:
 	var route := get_node_or_null("StageRoute") as Control
@@ -160,7 +207,7 @@ func _make_stage_circle_style(fill: Color, border: Color, shadow: Color) -> Styl
 	return sb
 
 func _configure_action_icons() -> void:
-	Icons.apply(start_button, Icons.Kind.PLAY, "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST, 24)
+	Icons.apply(start_button, Icons.Kind.PLAY, "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST, 28)
 	Icons.apply(codex_button, Icons.Kind.BOOK, "图鉴", 22)
 	Icons.apply(quests_button, Icons.Kind.QUESTS, "任务", 22)
 	Icons.apply(%LoadoutButton, Icons.Kind.LOADOUT, "出战配置", 22)

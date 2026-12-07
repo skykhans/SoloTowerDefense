@@ -28,7 +28,6 @@ const Icons := preload("res://scripts/ui/ui_icons.gd")
 @onready var help_button: Button = %HelpButton
 @onready var help_tip_label: Label = %HelpTipLabel
 @onready var resume_button: Button = %ResumeButton
-@onready var build_bar: HBoxContainer = %BuildBar
 @onready var orbital_button: Button = %OrbitalButton
 @onready var freeze_button: Button = %FreezeButton
 @onready var overclock_button: Button = %OverclockButton
@@ -45,15 +44,12 @@ const Icons := preload("res://scripts/ui/ui_icons.gd")
 @onready var close_panel_button: Button = %ClosePanelButton
 @onready var map_input_area: Control = %MapInputArea
 
-var _build_buttons: Dictionary = {}
 var _last_phase: String = ""
 var _wave_banner_timer: float = 0.0
 var _notice_banner_timer: float = 0.0
 var _notice_banner_text: String = ""
-var _build_level: int = 0
 var _has_hover_pos: bool = false
 var _last_hover_global_pos: Vector2 = Vector2.ZERO
-var _last_vp_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
 var _quick_build_pos: Vector2 = Vector2.INF
 
 func _ready() -> void:
@@ -103,10 +99,10 @@ func _configure_action_icons() -> void:
 	Icons.apply(speed_button, Icons.Kind.SPEED, "切换倍速")
 	Icons.apply(pause_button, Icons.Kind.PAUSE, "暂停")
 	Icons.apply(menu_button, Icons.Kind.SETTINGS, "设置")
-	Icons.apply(target_mode_button, Icons.Kind.TARGET, "切换攻击目标", 20)
-	Icons.apply(upgrade_button, Icons.Kind.UPGRADE, "升级炮台", 20)
-	Icons.apply(sell_button, Icons.Kind.SELL, "出售炮台", 20)
-	Icons.apply(close_panel_button, Icons.Kind.CLOSE, "关闭炮台详情", 20)
+	Icons.apply(target_mode_button, Icons.Kind.TARGET, "切换攻击目标", 18)
+	Icons.apply(upgrade_button, Icons.Kind.UPGRADE, "升级炮台", 18)
+	Icons.apply(sell_button, Icons.Kind.SELL, "出售炮台", 18)
+	Icons.apply(close_panel_button, Icons.Kind.CLOSE, "关闭炮台详情", 16)
 	Icons.apply(auto_wave_button, Icons.Kind.AUTO, "自动开波")
 	Icons.apply(default_speed_button, Icons.Kind.SPEED, "默认倍速")
 	Icons.apply_texture(crit_text_button, preload("res://assets/textures/ui/icon_crit.png"), "暴击飘字", 26)
@@ -131,25 +127,6 @@ func _process(delta: float) -> void:
 		_refresh_skill_buttons()
 	_update_map_cursor()
 
-func _rebuild_tower_buttons() -> void:
-	for child in build_bar.get_children():
-		build_bar.remove_child(child)
-		child.queue_free()
-	_build_buttons.clear()
-	_build_level = game_manager.current_level_id
-	var level := ConfigService.get_level_config(_build_level)
-	var types: Array = level.get("available_tower_types", [])
-	for idx in range(types.size()):
-		var type_id := str(types[idx])
-		var cfg := ConfigService.get_tower_config(type_id)
-		var btn := _create_build_button(type_id, cfg)
-		btn.pressed.connect(func():
-			quick_build_popup.hide()
-			game_manager.select_build_tower_type(type_id)
-		)
-		build_bar.add_child(btn)
-		_build_buttons[type_id] = btn
-
 func _create_build_button(type_id: String, cfg: Dictionary) -> Button:
 	var button := Button.new()
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -167,8 +144,6 @@ func _create_build_button(type_id: String, cfg: Dictionary) -> Button:
 func _refresh_ui() -> void:
 	if game_manager == null:
 		return
-	if _build_level != game_manager.current_level_id:
-		_rebuild_tower_buttons()
 	var level := ConfigService.get_level_config(game_manager.current_level_id)
 	gold_label.text = str(game_manager.gold)
 	lives_label.text = str(game_manager.lives)
@@ -219,15 +194,6 @@ func _refresh_ui() -> void:
 		if vp_w <= 0.0:
 			vp_w = 1280.0
 		banner_panel.position = Vector2((vp_w - banner_panel.size.x) * 0.5, 66.0)
-
-	for type_id_key in _build_buttons.keys():
-		var type_id := str(type_id_key)
-		var btn: Button = _build_buttons[type_id_key]
-		var cfg := ConfigService.get_tower_config(type_id)
-		var cost := int(cfg["cost"])
-		var is_selected: bool = (game_manager.selected_build_tower_type == type_id)
-		btn.disabled = game_manager.gold < cost
-		btn.theme_type_variation = &"SelectedButton" if is_selected else &""
 
 	if game_manager.selected_tower != null and is_instance_valid(game_manager.selected_tower):
 		_on_tower_selected(game_manager.selected_tower)
@@ -309,16 +275,22 @@ func _update_item_button(btn: Button, item_id: String, active_rem: float = 0.0) 
 		btn.text = "%dg" % fb_gold
 		btn.disabled = game_manager.is_paused or game_manager.gold < fb_gold or (item_id == "bomb" and game_manager.enemies.is_empty())
 
+func _clear_quick_build() -> void:
+	_quick_build_pos = Vector2.INF
+	quick_build_popup.visible = false
+	if game_manager != null and game_manager.build_spot_manager != null:
+		game_manager.build_spot_manager.set_quick_build_marker(Vector2.INF)
+
 func _on_quick_build_requested(local_pos: Vector2) -> void:
 	if local_pos == Vector2.INF:
-		_quick_build_pos = Vector2.INF
-		quick_build_popup.visible = false
+		_clear_quick_build()
 		return
 	if quick_build_popup.visible and _quick_build_pos.distance_squared_to(local_pos) <= 1.0:
-		_quick_build_pos = Vector2.INF
-		quick_build_popup.visible = false
+		_clear_quick_build()
 		return
 	_quick_build_pos = local_pos
+	if game_manager != null and game_manager.build_spot_manager != null:
+		game_manager.build_spot_manager.set_quick_build_marker(local_pos)
 	for child in quick_build_row.get_children():
 		quick_build_row.remove_child(child)
 		child.queue_free()
@@ -331,23 +303,24 @@ func _on_quick_build_requested(local_pos: Vector2) -> void:
 		var qbtn := _create_build_button(tid, cfg)
 		qbtn.disabled = game_manager.gold < cost
 		qbtn.pressed.connect(func():
-			_quick_build_pos = Vector2.INF
-			quick_build_popup.visible = false
+			_clear_quick_build()
 			game_manager.create_tower(tid, local_pos)
 		)
 		quick_build_row.add_child(qbtn)
 	var screen_pos := map_root.to_global(local_pos)
 	var pop_w := maxf(240.0, types.size() * 58.0 + 22.0)
 	quick_build_popup.size = Vector2(pop_w, 60.0)
+	quick_build_popup.reset_size()
+	var pop_h := maxf(60.0, quick_build_popup.size.y)
 	var px := clampf(screen_pos.x - pop_w * 0.5, 16.0, 1280.0 - pop_w - 16.0)
-	var py := screen_pos.y - 84.0
-	if py < 72.0:
-		py = screen_pos.y + 24.0
+	var py := screen_pos.y - pop_h - 38.0
+	if py < 66.0:
+		py = screen_pos.y + 38.0
 	quick_build_popup.position = Vector2(px, py)
 	quick_build_popup.visible = true
 
 func _open_settings() -> void:
-	quick_build_popup.visible = false
+	_clear_quick_build()
 	if game_manager != null and not game_manager.is_paused:
 		game_manager.toggle_pause()
 	var lvl := ConfigService.get_level_config(game_manager.current_level_id if game_manager != null else 1)
@@ -423,13 +396,11 @@ func _update_map_cursor() -> void:
 	if game_manager == null or map_root == null:
 		return
 	var vp := get_viewport()
-	var vp_mouse := vp.get_mouse_position()
-	if _last_vp_mouse_pos.x < 0.0:
-		_last_vp_mouse_pos = vp_mouse
-	elif get_viewport_rect().has_point(vp_mouse) and vp_mouse != _last_vp_mouse_pos:
-		_last_vp_mouse_pos = vp_mouse
-		_last_hover_global_pos = vp_mouse
-		_has_hover_pos = true
+	if not _has_hover_pos:
+		var vp_mouse := vp.get_mouse_position()
+		if get_viewport_rect().has_point(vp_mouse):
+			_last_hover_global_pos = vp_mouse
+			_has_hover_pos = true
 	if vp.gui_get_hovered_control() != map_input_area or not _has_hover_pos:
 		_apply_map_cursor(false)
 		return
@@ -447,6 +418,7 @@ func _on_map_gui_input(event: InputEvent) -> void:
 		_apply_map_cursor(game_manager.is_interactive_hover_at(local_pos))
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_clear_quick_build()
 			game_manager.select_build_tower_type("")
 			game_manager.select_tower(null)
 			return
@@ -471,7 +443,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_R:
 			game_manager.use_battle_item("heal")
 		KEY_ESCAPE:
-			quick_build_popup.visible = false
+			_clear_quick_build()
 			game_manager.select_build_tower_type("")
 			game_manager.select_tower(null)
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:

@@ -192,17 +192,14 @@ layout_mode = 2
 
 [node name="Chapter" type="PanelContainer" parent="."]
 layout_mode = 1
-anchors_preset = 7
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 1.0
 anchor_right = 0.5
-anchor_bottom = 1.0
 offset_left = -134.0
-offset_top = -356.0
+offset_top = 364.0
 offset_right = 134.0
-offset_bottom = -316.0
+offset_bottom = 404.0
 grow_horizontal = 2
-grow_vertical = 0
 
 [node name="Row" type="HBoxContainer" parent="Chapter"]
 layout_mode = 2
@@ -232,17 +229,14 @@ theme_override_font_sizes/font_size = 14
 
 [node name="StageRoute" type="Control" parent="."]
 layout_mode = 1
-anchors_preset = 7
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 1.0
 anchor_right = 0.5
-anchor_bottom = 1.0
 offset_left = -400.0
-offset_top = -298.0
+offset_top = 422.0
 offset_right = 400.0
-offset_bottom = -160.0
+offset_bottom = 534.0
 grow_horizontal = 2
-grow_vertical = 0
 mouse_filter = 2
 theme = SubResource("StageTheme")
 
@@ -276,81 +270,71 @@ mouse_filter = 2
 
 [node name="Dock" type="PanelContainer" parent="."]
 layout_mode = 1
-anchors_preset = 7
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 1.0
 anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -400.0
-offset_top = -104.0
-offset_right = 400.0
-offset_bottom = -16.0
+offset_left = -102.0
+offset_top = 158.0
+offset_right = 102.0
+offset_bottom = 342.0
 grow_horizontal = 2
-grow_vertical = 0
 
 [node name="Column" type="VBoxContainer" parent="Dock"]
 layout_mode = 2
-theme_override_constants/separation = 4
+alignment = 1
+theme_override_constants/separation = 10
 
-[node name="Main" type="HBoxContainer" parent="Dock/Column"]
+[node name="StageInfo" type="VBoxContainer" parent="Dock/Column"]
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 16
-
-[node name="StageInfo" type="VBoxContainer" parent="Dock/Column/Main"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
 alignment = 1
 theme_override_constants/separation = 2
 
-[node name="PreviewTitle" type="Label" parent="Dock/Column/Main/StageInfo"]
+[node name="PreviewTitle" type="Label" parent="Dock/Column/StageInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PaperLabel"
 theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
 
-[node name="StageDetails" type="Label" parent="Dock/Column/Main/StageInfo"]
+[node name="StageDetails" type="Label" parent="Dock/Column/StageInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
 
-[node name="StartButton" type="Button" parent="Dock/Column/Main"]
+[node name="StartButton" type="Button" parent="Dock/Column"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(160, 48)
+custom_minimum_size = Vector2(58, 58)
 layout_mode = 2
 size_flags_horizontal = 4
-size_flags_vertical = 4
 theme_type_variation = &"ActionButton"
 theme_override_font_sizes/font_size = 15
 
-[node name="QuickTools" type="HBoxContainer" parent="Dock/Column/Main"]
+[node name="QuickTools" type="HBoxContainer" parent="Dock/Column"]
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
 theme_override_constants/separation = 8
-alignment = 2
+alignment = 1
 
-[node name="QuickStartButton" type="Button" parent="Dock/Column/Main/QuickTools"]
+[node name="QuickStartButton" type="Button" parent="Dock/Column/QuickTools"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(42, 34)
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 
-[node name="HiddenStageButton" type="Button" parent="Dock/Column/Main/QuickTools"]
+[node name="HiddenStageButton" type="Button" parent="Dock/Column/QuickTools"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(58, 36)
+custom_minimum_size = Vector2(60, 34)
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 
-[node name="RerollHiddenButton" type="Button" parent="Dock/Column/Main/QuickTools"]
+[node name="RerollHiddenButton" type="Button" parent="Dock/Column/QuickTools"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(42, 34)
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 
@@ -361,6 +345,7 @@ layout_mode = 2
 theme_type_variation = &"WarningLabel"
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="LoadoutOverlay" type="ColorRect" parent="."]
 layout_mode = 1
