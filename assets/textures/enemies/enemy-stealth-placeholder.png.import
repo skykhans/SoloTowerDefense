@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkpjssmpy10xt"
-path="res://.godot/imported/tower-rapid-placeholder.png-64b3834d4ee00ce1eecca7df3e76ab24.ctex"
+uid="uid://by3gja7rvn7c5"
+path="res://.godot/imported/enemy-stealth-placeholder.png-dbf2d1e85b31ed1ae474b26d26f24dc9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/towers/tower-rapid-placeholder.png"
-dest_files=["res://.godot/imported/tower-rapid-placeholder.png-64b3834d4ee00ce1eecca7df3e76ab24.ctex"]
+source_file="res://assets/textures/enemies/enemy-stealth-placeholder.png"
+dest_files=["res://.godot/imported/enemy-stealth-placeholder.png-dbf2d1e85b31ed1ae474b26d26f24dc9.ctex"]
 
 [params]
 

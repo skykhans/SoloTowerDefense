@@ -11,8 +11,6 @@ var _duration: float = 0.22
 func setup(color: Color, ring_radius: float = 18.0) -> void:
 	ring_color = color
 	max_ring_radius = ring_radius
-	if sprite != null:
-		sprite.modulate = color
 
 func _ready() -> void:
 	scale = Vector2(0.45, 0.45)

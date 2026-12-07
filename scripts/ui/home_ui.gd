@@ -85,9 +85,9 @@ func _ready() -> void:
 	tab_bases.pressed.connect(func(): _set_codex_tab("bases"))
 
 	var c_style := StyleBoxFlat.new()
-	c_style.bg_color = Color(0.99, 0.96, 0.88, 1.0)
-	c_style.border_color = Color(0.96, 0.78, 0.28, 1.0)
-	c_style.set_border_width_all(6)
+	c_style.bg_color = Color("#fff3dc")
+	c_style.border_color = Color("#b98961")
+	c_style.set_border_width_all(4)
 	c_style.set_corner_radius_all(22)
 	c_style.content_margin_left = 20
 	c_style.content_margin_right = 20
@@ -127,9 +127,9 @@ func _refresh() -> void:
 	summary_label.text = "★ %d/%d | Lv.%d | 💰 %d" % [total_stars, levels.size() * 3, cmd_lvl, coins]
 	_on_stamina_changed(SaveService.get_stamina(), SaveService.MAX_STAMINA, SaveService.get_stamina_countdown_secs())
 	var claim_cnt := SaveService.get_claimable_quest_count()
-	quests_button.text = "📋×%d" % claim_cnt if claim_cnt > 0 else "📋"
+	quests_button.text = "任务 %d" % claim_cnt if claim_cnt > 0 else "任务"
 	quests_button.modulate = Color(1.0, 0.86, 0.38) if claim_cnt > 0 else Color.WHITE
-	audio_button.text = "🔊" if SaveService.data.get("audio_enabled", true) else "🔇"
+	audio_button.text = "音效" if SaveService.data.get("audio_enabled", true) else "静音"
 	chapter_title_label.text = "%d · %s" % [_chapter_idx + 1, CHAPTER_SHORT[_chapter_idx]]
 
 	var hid := ConfigService.get_hidden_level()
@@ -186,21 +186,21 @@ func _rebuild_map_nodes() -> void:
 			e_icon.texture = load(e_tex_path)
 			holder.add_child(e_icon)
 
-		# Iconic Red/Cream Circular Level Target Node (like Carrot Fantasy!)
+		# Clay level marker with a lighter rim on the selected stage.
 		var node_btn := Button.new()
 		node_btn.position = Vector2(26, 26)
 		node_btn.custom_minimum_size = Vector2(68, 68)
 		var st := StyleBoxFlat.new()
 		st.set_corner_radius_all(34)
-		st.bg_color = Color(0.95, 0.28, 0.20) if lvl_id != sel_lvl else Color(1.0, 0.42, 0.18)
-		st.border_color = Color(1.0, 0.96, 0.88) if lvl_id != sel_lvl else Color(1.0, 0.92, 0.35)
+		st.bg_color = Color("#ac6252") if lvl_id != sel_lvl else Color("#587749")
+		st.border_color = Color("#ffe9c3") if lvl_id != sel_lvl else Color("#ffdf90")
 		st.set_border_width_all(5)
 		st.shadow_color = Color(0.18, 0.08, 0.04, 0.45)
 		st.shadow_size = 5
 		st.shadow_offset = Vector2(0, 3)
 		node_btn.add_theme_stylebox_override("normal", st)
 		var st_hover := st.duplicate()
-		st_hover.bg_color = Color(1.0, 0.44, 0.28)
+		st_hover.bg_color = st.bg_color.lightened(0.15)
 		node_btn.add_theme_stylebox_override("hover", st_hover)
 		node_btn.add_theme_stylebox_override("pressed", st_hover)
 		node_btn.add_theme_color_override("font_color", Color.WHITE)
@@ -256,13 +256,14 @@ func _rebuild_guardian_bar() -> void:
 		var gid := str(g["id"])
 		var is_sel := (gid == sel_id)
 		var gbtn := Button.new()
-		gbtn.custom_minimum_size = Vector2(122, 44)
+		gbtn.custom_minimum_size = Vector2(127, 44)
 		gbtn.expand_icon = true
+		gbtn.add_theme_constant_override("icon_max_width", 28)
 		var tpath := str(g.get("tex", ""))
 		if not tpath.is_empty() and ResourceLoader.exists(tpath):
 			gbtn.icon = load(tpath)
-		gbtn.text = "%s%s" % [("✓ " if is_sel else ""), str(g["name"])]
-		gbtn.modulate = Color(0.75, 1.0, 0.85) if is_sel else Color.WHITE
+		gbtn.text = str(g["name"])
+		gbtn.modulate = Color("#d7e6be") if is_sel else Color.WHITE
 		gbtn.pressed.connect(func():
 			SaveService.set_selected_guardian(gid)
 			_show_toast("已选择保卫角色：%s（%s）" % [str(g["name"]), str(g["role"])])

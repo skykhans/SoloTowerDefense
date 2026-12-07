@@ -8,8 +8,8 @@ const TEXTURE_MAP: Dictionary = {
 	"shield": "res://assets/textures/enemies/enemy-shield-placeholder.png",
 	"split": "res://assets/textures/enemies/enemy-split-placeholder.png",
 	"healer": "res://assets/textures/enemies/enemy-healer-placeholder.png",
-	"berserker": "res://assets/textures/enemies/enemy-heavy-placeholder.png",
-	"stealth": "res://assets/textures/enemies/enemy-fast-placeholder.png",
+	"berserker": "res://assets/textures/enemies/enemy-berserker-placeholder.png",
+	"stealth": "res://assets/textures/enemies/enemy-stealth-placeholder.png",
 	"boss": "res://assets/textures/enemies/enemy-boss-placeholder.png",
 }
 
@@ -79,7 +79,7 @@ func _apply_visuals() -> void:
 			var s := target_diameter / tex_size.x
 			_base_sprite_scale = Vector2(s, s)
 			sprite.scale = _base_sprite_scale
-	sprite.modulate = Color(0.65, 0.55, 1.0, 0.72) if enemy_type == "stealth" else (Color(1.0, 0.45, 0.25) if enemy_type == "berserker" else Color.WHITE)
+	sprite.modulate.a = 0.82 if enemy_type == "stealth" else 1.0
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -110,7 +110,7 @@ func apply_slow(factor: float, duration: float) -> void:
 	slow_factor = minf(slow_factor, eff_factor)
 	slow_timer = maxf(slow_timer, duration)
 	if sprite != null:
-		sprite.modulate = Color(0.55, 0.88, 1.0) if slow_factor < 1.0 else Color.WHITE
+		sprite.modulate = Color(0.72, 0.91, 1.0, sprite.modulate.a)
 
 func tick_slow(dt: float) -> void:
 	if slow_timer <= 0.0:
@@ -119,7 +119,7 @@ func tick_slow(dt: float) -> void:
 	if slow_timer == 0.0:
 		slow_factor = 1.0
 		if sprite != null:
-			sprite.modulate = Color.WHITE
+			sprite.modulate = Color(1.0, 1.0, 1.0, sprite.modulate.a)
 
 func tick_support(dt: float) -> void:
 	if can_heal():
@@ -151,18 +151,25 @@ func consume_split() -> Dictionary:
 	return {"enemy_type": split_into, "count": split_count}
 
 func _draw() -> void:
+	draw_set_transform(Vector2(1.0, radius * 0.56), 0.0, Vector2(1.0, 0.36))
+	draw_circle(Vector2.ZERO, radius * 0.83, Color(0.28, 0.18, 0.13, 0.27), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
+
 	var bar_w := maxf(28.0, radius * 2.0)
-	var bar_h := 4.0
 	var bar_pos := Vector2(-bar_w * 0.5, -radius - 10.0)
-	draw_rect(Rect2(bar_pos, Vector2(bar_w, bar_h)), Color(0.1, 0.1, 0.14, 0.85))
 	var hp_ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
-	draw_rect(Rect2(bar_pos, Vector2(bar_w * hp_ratio, bar_h)), Color(0.28, 0.88, 0.42))
+	_draw_meter(bar_pos, bar_w, hp_ratio, Color("#93be64"))
 
 	if max_shield_hp > 0.0 and shield_hp > 0.0:
 		var shield_ratio := clampf(shield_hp / max_shield_hp, 0.0, 1.0)
-		var shield_pos := Vector2(bar_pos.x, bar_pos.y - 5.0)
-		draw_rect(Rect2(shield_pos, Vector2(bar_w, 3.0)), Color(0.1, 0.14, 0.22, 0.85))
-		draw_rect(Rect2(shield_pos, Vector2(bar_w * shield_ratio, 3.0)), Color(0.36, 0.78, 1.0))
+		_draw_meter(bar_pos - Vector2(0.0, 6.0), bar_w, shield_ratio, Color("#8cc9df"))
 
 	if enemy_type == "healer":
-		draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 24, Color(0.34, 0.92, 0.68, 0.55), 1.5)
+		draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 24, Color(0.50, 0.74, 0.45, 0.68), 1.5, true)
+
+func _draw_meter(start: Vector2, width: float, ratio: float, tint: Color) -> void:
+	var end := start + Vector2(width, 0.0)
+	draw_line(start, end, Color("#583c31"), 5.0, true)
+	draw_circle(start, 2.5, Color("#583c31"), true, -1.0, true)
+	draw_circle(end, 2.5, Color("#583c31"), true, -1.0, true)
+	draw_line(start, start.lerp(end, ratio), tint, 3.0, true)

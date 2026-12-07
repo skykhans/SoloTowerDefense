@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/entities/tower.gd" id="1_tower"]
 [ext_resource type="Texture2D" path="res://assets/textures/towers/tower-base-placeholder.png" id="2_base"]
-[ext_resource type="Texture2D" path="res://assets/textures/towers/tower-rapid-placeholder.png" id="3_turret"]
+[ext_resource type="Texture2D" path="res://assets/textures/towers/tiers/tower_rapid_lv1.png" id="3_turret"]
 
 [node name="Tower" type="Node2D"]
 script = ExtResource("1_tower")

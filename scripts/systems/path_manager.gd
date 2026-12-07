@@ -54,15 +54,12 @@ func _rebuild_curve_cache() -> void:
 		var seg_len := a.distance_to(b)
 		if seg_len <= 0.001:
 			continue
-		var dir := (b - a) / seg_len
-		var perp := Vector2(-dir.y, dir.x)
+		var perp := ((b - a) / seg_len).orthogonal()
 		while accum + seg_len >= next_dist:
 			var t := (next_dist - accum) / seg_len
 			_decor_samples.append({
 				"pos": a.lerp(b, t),
-				"dir": dir,
 				"perp": perp,
-				"dist": next_dist,
 			})
 			next_dist += step
 		accum += seg_len
@@ -114,29 +111,29 @@ func _draw() -> void:
 	if _polyline.size() < 2:
 		return
 
-	var outline_col := Color(0.28, 0.21, 0.16, 1.0)
-	var curb_col := Color(0.95, 0.90, 0.78, 1.0)
-	var bed_col := Color(0.83, 0.76, 0.62, 1.0)
-	var core_col := Color(0.88, 0.82, 0.68, 1.0)
+	var outline_col := Color("#a47b4c")
+	var curb_col := Color("#ffe9b5")
+	var bed_col := Color("#edc485")
+	var core_col := Color("#f1cd96")
 
 	if _road_style == "street":
-		outline_col = Color(0.22, 0.24, 0.30, 1.0)
-		curb_col = Color(0.76, 0.80, 0.86, 1.0)
-		bed_col = Color(0.36, 0.41, 0.50, 1.0)
-		core_col = Color(0.41, 0.46, 0.56, 1.0)
+		outline_col = Color("#9b6554")
+		curb_col = Color("#f9dfb6")
+		bed_col = Color("#ba7e67")
+		core_col = Color("#c68b74")
 	elif _road_style == "bridge":
-		outline_col = Color(0.32, 0.18, 0.10, 1.0)
-		curb_col = Color(0.96, 0.82, 0.54, 1.0)
-		bed_col = Color(0.82, 0.58, 0.34, 1.0)
-		core_col = Color(0.88, 0.66, 0.40, 1.0)
+		outline_col = Color("#986241")
+		curb_col = Color("#fce2ad")
+		bed_col = Color("#c88c58")
+		core_col = Color("#d39a64")
 	elif _road_style == "citadel":
-		outline_col = Color(0.14, 0.24, 0.38, 1.0)
-		curb_col = Color(0.42, 0.82, 0.98, 1.0)
-		bed_col = Color(0.24, 0.34, 0.48, 1.0)
-		core_col = Color(0.30, 0.42, 0.58, 1.0)
+		outline_col = Color("#666883")
+		curb_col = Color("#dfedf4")
+		bed_col = Color("#858cad")
+		core_col = Color("#9199b7")
 
 	# 1. Soft drop shadow beneath continuous curved ribbon
-	draw_polyline(_shadow_poly, Color(0.12, 0.10, 0.08, 0.22), 54.0, true)
+	draw_polyline(_shadow_poly, Color(0.31, 0.21, 0.15, 0.24), 52.0, true)
 
 	# 2. Dark Q-style outer cartoon outline + round endpoint caps (zero protruding box corners!)
 	draw_polyline(_polyline, outline_col, 52.0, true)
@@ -152,12 +149,12 @@ func _draw() -> void:
 	draw_polyline(_polyline, bed_col, 38.0, true)
 	draw_circle(waypoints[0], 19.0, bed_col)
 	draw_circle(waypoints[-1], 19.0, bed_col)
-	draw_polyline(_polyline, core_col, 24.0, true)
+	draw_polyline(_polyline, core_col, 27.0, true)
 
 	# 5. Curved interior road details that stay strictly inside the smooth rounded ribbon
 	match _road_style:
 		"street":
-			var dash_col := Color(0.98, 0.88, 0.42, 0.92)
+			var dash_col := Color(0.99, 0.87, 0.66, 0.76)
 			for seg in _street_dashes:
 				draw_polyline(seg, dash_col, 3.5, true)
 		"bridge":
@@ -172,10 +169,8 @@ func _draw() -> void:
 					draw_circle(pos + perp * 19.5, 2.4, rail_dot)
 					draw_circle(pos - perp * 19.5, 2.4, rail_dot)
 		"citadel":
-			draw_polyline(_polyline, Color(0.52, 0.94, 1.0, 0.72), 4.5, true)
-			for idx in range(0, _decor_samples.size(), 2):
-				var p: Vector2 = _decor_samples[idx]["pos"]
-				draw_circle(p, 3.2, Color(0.86, 0.98, 1.0, 0.85))
+			for seg in _street_dashes:
+				draw_polyline(seg, Color(0.85, 0.93, 0.97, 0.75), 2.8, true)
 		_:
 			# Rounded organic cobblestones smoothly distributed along the curve
 			for idx in range(_decor_samples.size()):
@@ -183,39 +178,45 @@ func _draw() -> void:
 				var pos: Vector2 = s["pos"]
 				var perp: Vector2 = s["perp"]
 				var shift := 7.0 if (idx % 2 == 0) else -7.5
-				var col_pebble := Color(0.72, 0.65, 0.52, 0.55) if (idx % 3 == 0) else Color(0.92, 0.88, 0.78, 0.55)
-				draw_circle(pos + perp * shift, 4.2, col_pebble)
-				draw_circle(pos - perp * (shift * 0.55), 2.8, Color(0.70, 0.62, 0.50, 0.38))
+				var col_pebble := Color(0.66, 0.45, 0.27, 0.28) if (idx % 3 == 0) else Color(1.0, 0.94, 0.80, 0.54)
+				draw_circle(pos + perp * shift, 3.4, col_pebble, true, -1.0, true)
+				draw_circle(pos - perp * (shift * 0.55), 2.1, Color(0.71, 0.50, 0.30, 0.25), true, -1.0, true)
 
 	# 6. Spawn Portal Pad + Directional Entry Chevron
 	var spawn := waypoints[0]
 	var entry_dir := (waypoints[1] - spawn).normalized()
-	draw_circle(spawn, 27.0, Color(0.45, 0.22, 0.68, 0.24))
-	draw_texture_rect(PORTAL_TEX, Rect2(spawn - Vector2(27.0, 27.0), Vector2(54.0, 54.0)), false)
+	draw_texture_rect(PORTAL_TEX, Rect2(spawn - Vector2(31.0, 33.0), Vector2(62.0, 62.0)), false)
 	var chev_pos := spawn + entry_dir * 34.0
 	var chev_perp := Vector2(-entry_dir.y, entry_dir.x)
 	draw_polyline(PackedVector2Array([
 		chev_pos - entry_dir * 5.0 + chev_perp * 6.0,
 		chev_pos + entry_dir * 5.0,
 		chev_pos - entry_dir * 5.0 - chev_perp * 6.0,
-	]), Color(1.0, 0.92, 0.45, 0.90), 2.6, true)
+	]), Color("#9b653b"), 2.6, true)
 
 	# 7. Selected Guardian Pedestal + Clean HP & Shield Badges
 	var goal := waypoints[-1]
-	draw_circle(goal, 29.0, Color(1.0, 0.86, 0.48, 0.28))
-	draw_arc(goal, 28.0, 0.0, TAU, 32, Color(0.96, 0.78, 0.34, 0.85), 2.4)
-	var guard_tex := _guardian_tex if _guardian_tex != null else CORE_TEX
-	draw_texture_rect(guard_tex, Rect2(goal - Vector2(30.0, 31.0), Vector2(60.0, 60.0)), false)
+	draw_set_transform(goal + Vector2(0.0, 12.0), 0.0, Vector2(1.0, 0.43))
+	draw_circle(Vector2.ZERO, 25.0, Color("#a8784c"), true, -1.0, true)
+	draw_circle(Vector2(0.0, -4.0), 23.0, Color("#ffebba"), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(_guardian_tex, Rect2(goal - Vector2(33.0, 46.0), Vector2(66.0, 66.0)), false)
 
 	var badge_pos := goal + Vector2(-26.0, 22.0)
-	draw_rect(Rect2(badge_pos, Vector2(52.0, 21.0)), Color(0.98, 0.94, 0.86, 0.95), true)
-	draw_rect(Rect2(badge_pos, Vector2(52.0, 21.0)), Color(0.52, 0.32, 0.16, 1.0), false, 1.8)
+	_draw_badge(Rect2(badge_pos, Vector2(52.0, 21.0)), Color("#fff1d7"), Color("#a66b4d"))
 	draw_texture_rect(HEART_TEX, Rect2(badge_pos + Vector2(3.0, 2.0), Vector2(17.0, 17.0)), false)
 	draw_string(ThemeDB.fallback_font, badge_pos + Vector2(22.0, 15.0), str(base_lives), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.42, 0.20, 0.12))
 
 	if base_max_shield > 0 or base_shield > 0:
-		var s_pos := goal + Vector2(-25.0, -45.0)
-		draw_rect(Rect2(s_pos, Vector2(50.0, 19.0)), Color(0.86, 0.95, 1.0, 0.95), true)
-		draw_rect(Rect2(s_pos, Vector2(50.0, 19.0)), Color(0.22, 0.52, 0.80, 1.0), false, 1.8)
+		var s_pos := goal + Vector2(-25.0, -61.0)
+		_draw_badge(Rect2(s_pos, Vector2(50.0, 19.0)), Color("#e4f0f1"), Color("#658ba1"))
 		draw_texture_rect(SHIELD_TEX, Rect2(s_pos + Vector2(3.0, 1.5), Vector2(15.0, 15.0)), false)
 		draw_string(ThemeDB.fallback_font, s_pos + Vector2(21.0, 14.0), str(base_shield), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.12, 0.32, 0.54))
+
+func _draw_badge(rect: Rect2, fill: Color, edge: Color) -> void:
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = fill
+	badge.border_color = edge
+	badge.set_border_width_all(2)
+	badge.set_corner_radius_all(10)
+	draw_style_box(badge, rect)

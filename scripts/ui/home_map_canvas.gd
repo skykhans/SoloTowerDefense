@@ -25,7 +25,6 @@ func _draw() -> void:
 			curve_pts.append(pt)
 	curve_pts.append(node_positions[-1])
 
-	# Smooth winding Carrot-Fantasy world map trail!
-	draw_polyline(curve_pts, Color(0.28, 0.16, 0.08, 0.35), 34.0, true)
-	draw_polyline(curve_pts, Color(0.98, 0.92, 0.78, 0.92), 26.0, true)
-	draw_polyline(curve_pts, Color(0.96, 0.78, 0.42, 0.85), 10.0, true)
+	draw_polyline(curve_pts, Color("#a47b4c"), 29.0, true)
+	draw_polyline(curve_pts, Color("#ffe9b5"), 25.0, true)
+	draw_polyline(curve_pts, Color("#edc485"), 18.0, true)

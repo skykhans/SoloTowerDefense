@@ -27,8 +27,8 @@ func _ready() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.38, 0.22, 0.13, 0.92)
-	style.border_color = Color(0.86, 0.68, 0.44, 0.96)
+	style.bg_color = Color("#435c4a")
+	style.border_color = Color("#ccb470")
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(12)
 	style.content_margin_left = 6
@@ -52,7 +52,7 @@ func _ready() -> void:
 	_max_btn.pressed.connect(_on_maximize_pressed)
 	hbox.add_child(_max_btn)
 
-	_close_btn = _make_win_btn("✕", Color(0.98, 0.42, 0.44), Color(1.0, 0.54, 0.54), Color.WHITE)
+	_close_btn = _make_win_btn("✕", Color("#b36150"), Color("#cb7560"), Color.WHITE)
 	_close_btn.pressed.connect(func(): get_tree().quit())
 	hbox.add_child(_close_btn)
 

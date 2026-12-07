@@ -68,8 +68,8 @@ func _ready() -> void:
 	quit_game_button.pressed.connect(func(): get_tree().quit())
 
 	var s_style := StyleBoxFlat.new()
-	s_style.bg_color = Color(0.99, 0.88, 0.64, 1.0)
-	s_style.border_color = Color(0.42, 0.24, 0.14, 1.0)
+	s_style.bg_color = Color("#fff3dc")
+	s_style.border_color = Color("#b98961")
 	s_style.set_border_width_all(5)
 	s_style.set_corner_radius_all(22)
 	s_style.content_margin_left = 22

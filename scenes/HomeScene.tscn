@@ -72,31 +72,31 @@ stretch_mode = 5
 unique_name_in_owner = true
 custom_minimum_size = Vector2(54, 38)
 layout_mode = 2
-text = "📖"
+text = "图鉴"
 
 [node name="QuestsButton" type="Button" parent="TopLeftBar/HBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(62, 38)
 layout_mode = 2
-text = "📋"
+text = "任务"
 
 [node name="AudioButton" type="Button" parent="TopLeftBar/HBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(46, 38)
 layout_mode = 2
-text = "🔊"
+text = "音效"
 
 [node name="ResetButton" type="Button" parent="TopLeftBar/HBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(46, 38)
 layout_mode = 2
-text = "🔄"
+text = "重置"
 
 [node name="QuickStartButton" type="Button" parent="TopLeftBar/HBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(52, 38)
 layout_mode = 2
-text = "⚡"
+text = "开战"
 
 [node name="ChapterPill" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -262,7 +262,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.06, 0.08, 0.14, 0.65)
+color = Color(0.18, 0.14, 0.10, 0.58)
 
 [node name="CenterContainer" type="CenterContainer" parent="CodexOverlay"]
 layout_mode = 1
@@ -413,7 +413,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.06, 0.08, 0.14, 0.65)
+color = Color(0.18, 0.14, 0.10, 0.58)
 
 [node name="CenterContainer" type="CenterContainer" parent="QuestsOverlay"]
 layout_mode = 1

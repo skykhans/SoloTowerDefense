@@ -85,14 +85,14 @@ func _apply_visuals() -> void:
 	if ResourceLoader.exists(tex_path):
 		turret_sprite.texture = load(tex_path)
 	turret_sprite.modulate = Color.WHITE
-	var visual_size := 46.0 if level == 1 else (52.0 if level == 2 else 58.0)
+	var visual_size := 51.0 if level == 1 else (56.0 if level == 2 else 62.0)
 	if turret_sprite.texture != null and turret_sprite.texture.get_size().x > 0.0:
 		var s := visual_size / turret_sprite.texture.get_size().x
 		turret_sprite.scale = Vector2(s, s)
 	if base_sprite.texture != null and base_sprite.texture.get_size().x > 0.0:
 		var bs := (52.0 if level < 3 else 58.0) / base_sprite.texture.get_size().x
 		base_sprite.scale = Vector2(bs, bs)
-	base_sprite.modulate = base_color if level < 3 else base_color.lerp(Color(1.0, 0.9, 0.45), 0.35)
+	base_sprite.modulate = Color.WHITE.lerp(base_color, 0.44)
 	level_label.visible = false
 	queue_redraw()
 
@@ -255,18 +255,18 @@ func get_target_mode_label() -> String:
 
 func _draw() -> void:
 	if level == 2:
-		draw_arc(Vector2.ZERO, 29.0, _aura_phase, _aura_phase + PI * 1.4, 24, Color(0.42, 0.88, 1.0, 0.72), 2.2)
+		draw_arc(Vector2.ZERO, 29.0, _aura_phase, _aura_phase + PI * 1.4, 24, Color("#7cb2b5"), 2.2, true)
 	elif level >= 3:
-		draw_circle(Vector2.ZERO, 31.0, Color(1.0, 0.86, 0.28, 0.14))
-		draw_arc(Vector2.ZERO, 32.0, _aura_phase, _aura_phase + TAU, 28, Color(1.0, 0.88, 0.34, 0.88), 2.5)
+		draw_arc(Vector2.ZERO, 32.0, _aura_phase, _aura_phase + TAU, 36, Color("#d9a650"), 2.3, true)
 		for k in range(4):
 			var ang := _aura_phase + float(k) * (PI * 0.5)
 			var orb_pos := Vector2(cos(ang), sin(ang)) * 32.0
-			draw_circle(orb_pos, 3.2, Color(1.0, 0.95, 0.55, 0.95))
+			draw_circle(orb_pos, 3.0, Color("#fff1cc"), true, -1.0, true)
 	if is_selected:
-		draw_circle(Vector2.ZERO, attack_range, Color(0.35, 0.78, 1.0, 0.12))
-		draw_arc(Vector2.ZERO, attack_range, 0.0, TAU, 48, Color(0.45, 0.85, 1.0, 0.65), 2.0)
-		draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.35, 0.95), 2.5)
+		draw_circle(Vector2.ZERO, attack_range, Color(0.28, 0.55, 0.52, 0.10), true, -1.0, true)
+		draw_arc(Vector2.ZERO, attack_range, 0.0, TAU, 64, Color(0.25, 0.51, 0.47, 0.76), 2.0, true)
+		draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 32, Color("#fff1cc"), 2.5, true)
 	if upgrade_ready:
-		draw_circle(Vector2(20.0, -20.0), 5.5, Color(0.25, 0.95, 0.48))
-		draw_arc(Vector2(20.0, -20.0), 5.5, 0.0, TAU, 12, Color(0.08, 0.15, 0.1, 0.9), 1.2)
+		var mark := Vector2(20.0, -20.0)
+		draw_circle(mark, 5.5, Color("#526f44"), true, -1.0, true)
+		draw_polyline(PackedVector2Array([mark + Vector2(-2.5, 1.0), mark + Vector2(0.0, -1.5), mark + Vector2(2.5, 1.0)]), Color("#fff1cc"), 1.2, true)

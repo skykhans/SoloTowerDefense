@@ -143,7 +143,7 @@ func _distance_to_segment(point: Vector2, a: Vector2, b: Vector2) -> float:
 func _draw() -> void:
 	if show_preview:
 		# Subtle tactical grid overlay while placing a tower
-		var grid_col := Color(0.28, 0.56, 0.44, 0.16)
+		var grid_col := Color(0.37, 0.38, 0.24, 0.17)
 		for col in range(GRID_COLS + 1):
 			var gx := MAP_MIN_X + float(col) * CELL_SIZE
 			draw_line(Vector2(gx, MAP_MIN_Y), Vector2(gx, MAP_MAX_Y), grid_col, 1.2)
@@ -159,7 +159,9 @@ func _draw() -> void:
 		var tex: Texture2D = OBSTACLE_TEXTURES.get(kind, OBSTACLE_TEXTURES["bush"])
 		var sz := obs_rad * 2.2
 		# Soft contact shadow beneath obstacle
-		draw_circle(obs_pos + Vector2(0.0, obs_rad * 0.42), obs_rad * 0.68, Color(0.12, 0.09, 0.06, 0.16))
+		draw_set_transform(obs_pos + Vector2(0.0, obs_rad * 0.55), 0.0, Vector2(1.0, 0.42))
+		draw_circle(Vector2.ZERO, obs_rad * 0.84, Color(0.28, 0.18, 0.13, 0.24), true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
 		draw_texture_rect(tex, Rect2(obs_pos - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), false)
 
 		var hp := float(obstacle.get("hp", 100.0))
@@ -178,11 +180,14 @@ func _draw() -> void:
 			draw_line(obs_pos + Vector2(0.0, obs_rad + 2.0), obs_pos + Vector2(0.0, obs_rad + 10.0), Color(1.0, 0.84, 0.30), 2.2)
 
 	if show_preview:
-		var color := Color(0.28, 0.95, 0.52, 0.30) if preview_valid else Color(0.98, 0.30, 0.34, 0.30)
-		var border := Color(0.38, 1.0, 0.58, 0.92) if preview_valid else Color(1.0, 0.38, 0.42, 0.92)
+		var border := Color("#49734a") if preview_valid else Color("#b75548")
 		var cell_rect := Rect2(hover_pos - Vector2(CELL_SIZE * 0.46, CELL_SIZE * 0.46), Vector2(CELL_SIZE * 0.92, CELL_SIZE * 0.92))
-		draw_rect(cell_rect, color, true)
-		draw_rect(cell_rect, border, false, 2.2)
+		var cell := StyleBoxFlat.new()
+		cell.bg_color = Color(border, 0.22)
+		cell.border_color = border
+		cell.set_corner_radius_all(12)
+		cell.set_border_width_all(2)
+		draw_style_box(cell, cell_rect)
 		if preview_range > 0.0:
 			draw_circle(hover_pos, preview_range, Color(border.r, border.g, border.b, 0.10))
 			draw_arc(hover_pos, preview_range, 0.0, TAU, 48, Color(border.r, border.g, border.b, 0.62), 2.0)

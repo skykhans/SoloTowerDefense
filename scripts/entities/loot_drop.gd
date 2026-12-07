@@ -63,19 +63,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var bob := sin(_elapsed * 5.0) * 3.0
 	var center := Vector2(0.0, bob)
-	var col := Color(1.0, 0.85, 0.25)
-	if drop_type == "chip":
-		col = Color(0.75, 0.45, 1.0)
-	elif drop_type == "repair":
-		col = Color(0.32, 0.95, 0.55)
-	elif drop_type == "stamina":
-		col = Color(0.28, 0.92, 0.64)
-	elif drop_type.begins_with("item_"):
-		col = Color(0.36, 0.82, 1.0)
-
-	var pulse := 1.0 + sin(_elapsed * 6.0) * 0.12
-	draw_circle(center, 16.0 * pulse, Color(col.r, col.g, col.b, 0.22))
-	draw_arc(center, 14.0 * pulse, 0.0, TAU, 20, Color(col.r, col.g, col.b, 0.9), 1.8)
+	var pulse := 1.0 + sin(_elapsed * 6.0) * 0.08
+	draw_circle(center, 15.0 * pulse, Color("#a57751"), true, -1.0, true)
+	draw_circle(center, 13.5 * pulse, Color("#fff2d5"), true, -1.0, true)
 	var tex := GOLD_TEX
 	match drop_type:
 		"chip":
@@ -92,4 +82,4 @@ func _draw() -> void:
 			tex = SHIELD_TEX
 		"item_heal":
 			tex = HEAL_TEX
-	draw_texture_rect(tex, Rect2(center - Vector2(10.0, 10.0), Vector2(20.0, 20.0)), false)
+	draw_texture_rect(tex, Rect2(center - Vector2(12.0, 12.0), Vector2(24.0, 24.0)), false)

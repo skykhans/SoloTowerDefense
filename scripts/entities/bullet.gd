@@ -61,6 +61,3 @@ func _apply_visuals() -> void:
 		var target_size := (16.0 if splash_radius > 0.0 else 11.0) + float(tier_level - 1) * 2.5
 		var s := target_size / sprite.texture.get_size().x
 		sprite.scale = Vector2(s, s)
-	var cfg: Dictionary = ConfigService.get_tower_config(source_tower_type)
-	var base_col: Color = cfg.get("color", Color.WHITE)
-	sprite.modulate = base_col.lerp(Color(1.0, 0.94, 0.55), 0.4) if tier_level >= 3 else base_col
