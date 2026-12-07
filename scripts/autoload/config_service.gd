@@ -508,6 +508,17 @@ func _ready() -> void:
 	_init_levels()
 	roll_hidden_level(4042)
 
+const GRID_COLS: int = 14
+const GRID_ROWS: int = 7
+const CELL_SIZE: float = 68.0
+const GRID_MIN_X: float = -476.0
+const GRID_MAX_X: float = 476.0
+const GRID_MIN_Y: float = -238.0
+const GRID_MAX_Y: float = 238.0
+
+static func cell_to_pos(col: int, row: int) -> Vector2:
+	return Vector2((float(col) - 6.5) * CELL_SIZE, (float(row) - 3.0) * CELL_SIZE)
+
 func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
 	var l2 := ab.length_squared()
@@ -516,75 +527,185 @@ func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
 	return p.distance_to(a + ab * t)
 
-func _catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
-	var t2 := t * t
-	var t3 := t2 * t
-	return 0.5 * (
-		(2.0 * p1)
-		+ (-p0 + p2) * t
-		+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-		+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-	)
+func _dist_to_polyline(p: Vector2, pts: Array[Vector2]) -> float:
+	var min_d := INF
+	for i in range(pts.size() - 1):
+		min_d = minf(min_d, _dist_to_segment(p, pts[i], pts[i + 1]))
+	return min_d
 
-func _build_unique_path(level_id: int) -> Array[Vector2]:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = level_id * 7919 + 137
-	var ctrl_count := 6 + (level_id % 3) # 6, 7, or 8 winding control points
-	var start_x := -425.0
-	var end_x := 435.0
-	var ctrl: Array[Vector2] = []
-	var prev_sign := 1.0 if (level_id % 2 == 0) else -1.0
-	for i in range(ctrl_count):
-		var frac := float(i) / float(ctrl_count - 1)
-		var x := lerpf(start_x, end_x, frac)
-		if i > 0 and i < ctrl_count - 1:
-			x += rng.randf_range(-22.0, 22.0)
-		var y := prev_sign * rng.randf_range(55.0, 160.0)
-		if i == 0 or i == ctrl_count - 1:
-			y = rng.randf_range(-130.0, 130.0)
-		ctrl.append(Vector2(roundf(x), roundf(clampf(y, -165.0, 165.0))))
-		prev_sign = -prev_sign
+func _smooth_orthogonal_path(grid_nodes: Array[Vector2i]) -> Array[Vector2]:
+	var corners: Array[Vector2] = []
+	for gn in grid_nodes:
+		corners.append(cell_to_pos(gn.x, gn.y))
+	if corners.size() < 3:
+		return corners
 
-	var pts: Array[Vector2] = []
-	var sub_steps := 5
-	for i in range(ctrl.size() - 1):
-		var p0 := ctrl[maxi(0, i - 1)]
-		var p1 := ctrl[i]
-		var p2 := ctrl[i + 1]
-		var p3 := ctrl[mini(ctrl.size() - 1, i + 2)]
-		for s in range(sub_steps):
-			var pt := _catmull_rom(p0, p1, p2, p3, float(s) / float(sub_steps))
-			pt.y = clampf(pt.y, -175.0, 175.0)
-			pts.append(pt)
-	pts.append(ctrl[-1])
+	var pts: Array[Vector2] = [corners[0]]
+	const ARC_SUBS := 14
+	for i in range(1, corners.size() - 1):
+		var p_prev := corners[i - 1]
+		var p_curr := corners[i]
+		var p_next := corners[i + 1]
+		var v_in := p_curr - p_prev
+		var v_out := p_next - p_curr
+		var len_in := v_in.length()
+		var len_out := v_out.length()
+		if len_in < 1.0 or len_out < 1.0:
+			continue
+		var u_in := v_in / len_in
+		var u_out := v_out / len_out
+		# Exact constant-radius circular arc around every bend (curved track corners!)
+		var arc_r := minf(minf(len_in, len_out) * 0.45, 58.0)
+		var t_in := p_curr - u_in * arc_r
+		var t_out := p_curr + u_out * arc_r
+		# Determine signed 90-degree turn center
+		var cross := u_in.x * u_out.y - u_in.y * u_out.x
+		if absf(cross) < 0.05:
+			pts.append(p_curr)
+			continue
+		var arc_center := t_in + u_out * arc_r
+		var ang_start := (t_in - arc_center).angle()
+		var ang_end := (t_out - arc_center).angle()
+		var d_ang := wrapf(ang_end - ang_start, -PI, PI)
+		for s in range(ARC_SUBS + 1):
+			var frac := float(s) / float(ARC_SUBS)
+			var sample := arc_center + Vector2.from_angle(ang_start + d_ang * frac) * arc_r
+			if pts.is_empty() or pts[-1].distance_to(sample) > 1.5:
+				pts.append(sample)
+	if pts[-1].distance_to(corners[-1]) > 1.5:
+		pts.append(corners[-1])
 	return pts
 
-func _build_unique_obstacles(level_id: int, pts: Array[Vector2]) -> Array[Dictionary]:
+func _build_unique_path(level_id: int) -> Array[Vector2]:
+	# 8 clean non-intersecting orthogonal grid templates on 14x7 board (all segments >= 2 cells so turns form wide circular arcs!)
+	var templates: Array = [
+		[Vector2i(0, 1), Vector2i(4, 1), Vector2i(4, 5), Vector2i(9, 5), Vector2i(9, 1), Vector2i(13, 1)],
+		[Vector2i(0, 5), Vector2i(3, 5), Vector2i(3, 1), Vector2i(7, 1), Vector2i(7, 5), Vector2i(10, 5), Vector2i(10, 2), Vector2i(13, 2)],
+		[Vector2i(0, 1), Vector2i(12, 1), Vector2i(12, 5), Vector2i(2, 5), Vector2i(2, 3), Vector2i(10, 3)],
+		[Vector2i(0, 1), Vector2i(3, 1), Vector2i(3, 5), Vector2i(6, 5), Vector2i(6, 1), Vector2i(10, 1), Vector2i(10, 5), Vector2i(13, 5)],
+		[Vector2i(1, 5), Vector2i(1, 1), Vector2i(12, 1), Vector2i(12, 5), Vector2i(5, 5), Vector2i(5, 3), Vector2i(9, 3)],
+		[Vector2i(0, 3), Vector2i(3, 3), Vector2i(3, 1), Vector2i(8, 1), Vector2i(8, 5), Vector2i(13, 5)],
+		[Vector2i(0, 1), Vector2i(6, 1), Vector2i(6, 3), Vector2i(2, 3), Vector2i(2, 5), Vector2i(11, 5), Vector2i(11, 2), Vector2i(13, 2)],
+		[Vector2i(0, 5), Vector2i(4, 5), Vector2i(4, 3), Vector2i(1, 3), Vector2i(1, 1), Vector2i(9, 1), Vector2i(9, 5), Vector2i(13, 5)],
+	]
+	var tpl_idx := (level_id - 1) % templates.size()
+	var base_nodes: Array = templates[tpl_idx]
+	var flip_y := ((level_id - 1) / templates.size()) % 2 == 1
+	var flip_x := ((level_id - 1) / (templates.size() * 2)) % 2 == 1
+
+	var nodes: Array[Vector2i] = []
+	for pt_v in base_nodes:
+		var pt: Vector2i = pt_v
+		var nx := (GRID_COLS - 1 - pt.x) if flip_x else pt.x
+		var ny := (GRID_ROWS - 1 - pt.y) if flip_y else pt.y
+		nodes.append(Vector2i(nx, ny))
+	return _smooth_orthogonal_path(nodes)
+
+func _pick_obstacle_kind(rng: RandomNumberGenerator, level_id: int) -> Dictionary:
+	var eff_lvl := 15 if level_id > 30 else level_id
+	var kinds: Array[String]
+	if eff_lvl <= 5:
+		kinds = ["bush", "tree", "rock", "crystal", "crate"]
+	elif eff_lvl <= 10:
+		kinds = ["bush", "tree", "rock", "crate", "barrel", "crystal"]
+	elif eff_lvl <= 15:
+		kinds = ["barrel", "crate", "rock", "crystal", "bush", "tree"]
+	elif eff_lvl <= 27:
+		kinds = ["crate", "barrel", "bush", "tree", "rock", "crystal"]
+	else:
+		kinds = ["crystal", "rock", "barrel", "crate", "bush"]
+	var k := kinds[rng.randi_range(0, kinds.size() - 1)]
+	match k:
+		"bush":
+			return {"kind": "bush", "radius": 24.0, "hp_mult": 0.65, "reward_mult": 0.65}
+		"barrel":
+			return {"kind": "barrel", "radius": 24.0, "hp_mult": 0.72, "reward_mult": 0.75}
+		"crate":
+			return {"kind": "crate", "radius": 27.0, "hp_mult": 1.00, "reward_mult": 1.00}
+		"crystal":
+			return {"kind": "crystal", "radius": 28.0, "hp_mult": 1.15, "reward_mult": 1.25}
+		"rock":
+			return {"kind": "rock", "radius": 29.0, "hp_mult": 1.22, "reward_mult": 1.15}
+		_:
+			return {"kind": "tree", "radius": 31.0, "hp_mult": 1.45, "reward_mult": 1.50}
+
+func _build_unique_obstacles(level_id: int, pts: Array[Vector2], target_override: int = -1) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = level_id * 104729 + 53
-	var result: Array[Dictionary] = []
-	var target_count := 6 + (level_id % 3)
-	var attempts := 0
-	while result.size() < target_count and attempts < 220:
-		attempts += 1
-		var cand := Vector2(roundf(rng.randf_range(-370.0, 370.0)), roundf(rng.randf_range(-175.0, 175.0)))
-		var min_path_dist := INF
-		for i in range(pts.size() - 1):
-			min_path_dist = minf(min_path_dist, _dist_to_segment(cand, pts[i], pts[i + 1]))
-		if min_path_dist < 68.0:
-			continue
-		var too_close := false
-		for existing in result:
-			if cand.distance_to(existing["position"]) < 92.0:
-				too_close = true
+
+	var near_path_cells: Array[Vector2] = []
+	var outer_cells: Array[Vector2] = []
+	for col in range(GRID_COLS):
+		for row in range(GRID_ROWS):
+			var pos := cell_to_pos(col, row)
+			var d := _dist_to_polyline(pos, pts)
+			if d <= 44.0:
+				continue # Road / spawn / goal cell
+			if d <= 92.0:
+				near_path_cells.append(pos)
+			else:
+				outer_cells.append(pos)
+
+	# Protect early-path open tower slots near spawn + mid path so Wave 1 is always cleanly playable
+	var spawn := pts[0]
+	near_path_cells.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		return a.distance_squared_to(spawn) < b.distance_squared_to(spawn)
+	)
+	var reserved_early := mini(6, near_path_cells.size())
+	var open_near_quota := maxi(12, int(near_path_cells.size() * 0.45))
+
+	var build_candidates: Array[Vector2] = []
+	for i in range(near_path_cells.size()):
+		if i < reserved_early:
+			# Keep several immediate starter cells around spawn clear; only sprinkle obstacles occasionally after first 4
+			if i >= 4 and rng.randf() < 0.30:
+				build_candidates.append(near_path_cells[i])
+		else:
+			build_candidates.append(near_path_cells[i])
+
+	# Shuffle outer & remaining near cells deterministically
+	for arr in [outer_cells, build_candidates]:
+		for i in range(arr.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp: Vector2 = arr[i]
+			arr[i] = arr[j]
+			arr[j] = tmp
+
+	var target_count := target_override if target_override > 0 else (16 + mini(6, int((clampi(level_id, 1, 30) - 1) / 5) + (level_id % 3)))
+	var max_near_obs := maxi(0, near_path_cells.size() - open_near_quota)
+	var chosen: Array[Vector2] = []
+
+	# Fill ~55% of obstacles on outer strategic cells and ~45% on roadside cells (great risk/reward!)
+	var outer_target := mini(outer_cells.size(), int(ceil(float(target_count) * 0.6)))
+	for p in outer_cells:
+		if chosen.size() >= outer_target or chosen.size() >= target_count:
+			break
+		chosen.append(p)
+
+	var near_added := 0
+	for p in build_candidates:
+		if chosen.size() >= target_count:
+			break
+		if near_added < max_near_obs:
+			chosen.append(p)
+			near_added += 1
+
+	if chosen.size() < target_count:
+		for p in outer_cells:
+			if chosen.size() >= target_count:
 				break
-		if too_close:
-			continue
-		var idx := result.size()
+			if not (p in chosen):
+				chosen.append(p)
+
+	var result: Array[Dictionary] = []
+	for pos in chosen:
+		var spec := _pick_obstacle_kind(rng, level_id)
 		result.append({
-			"position": cand,
-			"radius": 34.0 if (idx % 3 == 0) else 29.0,
-			"kind": "bush" if ((idx + level_id) % 2 == 0) else "log",
+			"position": pos,
+			"radius": spec["radius"],
+			"kind": spec["kind"],
+			"hp_mult": spec["hp_mult"],
+			"reward_mult": spec["reward_mult"],
 		})
 	return result
 
@@ -645,10 +766,11 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 	rng.seed = seed_val
 	var pts := _build_unique_path(seed_val)
 	_paths["path-hidden"] = pts
-	var obs := _build_unique_obstacles(seed_val, pts)
-	var bg_lvl := rng.randi_range(1, 30)
 	var mod_cfg: Dictionary = HIDDEN_MODIFIERS[rng.randi_range(0, HIDDEN_MODIFIERS.size() - 1)]
 	var title: String = HIDDEN_NAMES[rng.randi_range(0, HIDDEN_NAMES.size() - 1)]
+	var hid_obs_count := 24 if str(mod_cfg.get("id", "")) == "treasure" else 20
+	var obs := _build_unique_obstacles(seed_val, pts, hid_obs_count)
+	var bg_lvl := rng.randi_range(1, 30)
 	_hidden_level = {
 		"id": 101,
 		"chapter_id": ((bg_lvl - 1) / 5) + 1,

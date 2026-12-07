@@ -391,10 +391,10 @@ func _render_codex() -> void:
 					"tint": Color.WHITE,
 				})
 			items.append({
-				"name": "地图障碍道具（灌木 / 物资箱）",
-				"desc": "点击地图障碍可标记集火：摧毁掉落金币、体力与道具，清空后可解锁宝贵建塔空位！",
+				"name": "地图障碍道具（大树 / 岩石 / 晶矿 / 灌木 / 油桶 / 物资箱）",
+				"desc": "点击地图障碍可标记集火：摧毁掉落金币、体力与道具，清空后可解锁大量宝贵建塔空位！",
 				"tex": "res://assets/textures/map/obstacle_crate.png",
-				"b1_lbl": "金币爆率", "b1": 90.0,
+				"b1_lbl": "金币爆率", "b1": 92.0,
 				"b2_lbl": "额外惊喜", "b2": 95.0,
 				"tint": Color.WHITE,
 			})

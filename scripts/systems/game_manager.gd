@@ -82,8 +82,16 @@ func reset_battle() -> void:
 	enemies.clear()
 	towers.clear()
 	loot_drops.clear()
+	if enemy_layer != null:
+		for child in enemy_layer.get_children():
+			if is_instance_valid(child) and not child.is_queued_for_deletion():
+				child.queue_free()
 	if tower_combat_system != null:
 		tower_combat_system.reset()
+		if tower_combat_system.effect_layer != null:
+			for child in tower_combat_system.effect_layer.get_children():
+				if is_instance_valid(child) and not child.is_queued_for_deletion():
+					child.queue_free()
 
 	var cmd_bonuses := SaveService.get_commander_bonuses()
 	current_level_id = int(SaveService.data.get("selected_level", 1))
@@ -247,11 +255,12 @@ func handle_map_hover(local_pos: Vector2) -> void:
 	if selected_build_tower_type.is_empty():
 		build_spot_manager.set_preview(false)
 		return
+	var snap_pos := build_spot_manager.snap_to_grid(local_pos) if build_spot_manager.is_inside_grid(local_pos) else local_pos
 	var cfg := ConfigService.get_tower_config(selected_build_tower_type)
-	var valid := can_build_at(local_pos) and gold >= int(cfg["cost"])
+	var valid := can_build_at(snap_pos) and gold >= int(cfg["cost"])
 	var tex_path: String = Tower.TEXTURE_MAP.get(selected_build_tower_type, "")
 	var tex: Texture2D = load(tex_path) if (not tex_path.is_empty() and ResourceLoader.exists(tex_path)) else null
-	build_spot_manager.set_preview(true, local_pos, valid, float(cfg["range"]) * float(_equipped_module.get("range_mult", 1.0)) * float(_active_base.get("range_mult", 1.0)) * float(_active_guardian.get("range_mult", 1.0)), tex)
+	build_spot_manager.set_preview(true, snap_pos, valid, float(cfg["range"]) * float(_equipped_module.get("range_mult", 1.0)) * float(_active_base.get("range_mult", 1.0)) * float(_active_guardian.get("range_mult", 1.0)), tex)
 
 func handle_map_click(local_pos: Vector2) -> void:
 	if is_game_over:
@@ -281,14 +290,15 @@ func handle_map_click(local_pos: Vector2) -> void:
 			select_tower(null)
 			return
 
+	var snap_pos := build_spot_manager.snap_to_grid(local_pos) if (build_spot_manager != null and build_spot_manager.is_inside_grid(local_pos)) else local_pos
 	if not selected_build_tower_type.is_empty():
 		quick_build_requested.emit(Vector2.INF)
-		create_tower(selected_build_tower_type, local_pos)
+		create_tower(selected_build_tower_type, snap_pos)
 		return
 
 	select_tower(null)
-	if can_build_at(local_pos):
-		quick_build_requested.emit(local_pos)
+	if can_build_at(snap_pos):
+		quick_build_requested.emit(snap_pos)
 	else:
 		quick_build_requested.emit(Vector2.INF)
 
@@ -781,13 +791,15 @@ func _try_spawn_loot_drop(pos: Vector2, enemy_type: String) -> void:
 
 func _spawn_obstacle_surprise_drop(pos: Vector2) -> void:
 	var roll := randf()
-	if roll < 0.45:
+	if roll < 0.24:
 		var item_pool := ["item_bomb", "item_freeze", "item_shield", "item_heal"]
 		_create_drop_node(item_pool[randi() % item_pool.size()], pos, 1)
-	elif roll < 0.72:
+	elif roll < 0.36:
+		_create_drop_node("chip", pos, 5)
+	elif roll < 0.45:
 		_create_drop_node("stamina", pos, 1)
 	else:
-		_create_drop_node("chip", pos, 5)
+		_create_drop_node("gold", pos, 18 + mini(20, wave * 2))
 
 func _create_drop_node(drop_type: String, pos: Vector2, val: int) -> void:
 	var layer := tower_combat_system.effect_layer if (tower_combat_system != null and tower_combat_system.effect_layer != null) else enemy_layer
