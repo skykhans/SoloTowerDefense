@@ -34,6 +34,10 @@ func tick(dt: float) -> Array[Dictionary]:
 			_active = false
 			break
 		var entry: Dictionary = entries[_entry_index]
+		if int(entry["count"]) <= 0:
+			_entry_index += 1
+			_spawned_in_entry = 0
+			continue
 		spawned.append(entry)
 		_spawned_in_entry += 1
 

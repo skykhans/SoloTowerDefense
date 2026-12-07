@@ -14,12 +14,23 @@ const HIT_EFFECT_SCENE := preload("res://scenes/entities/HitEffect.tscn")
 
 var bonus_crit_chance: float = 0.0
 var bullets: Array[Bullet] = []
+var priority_enemy: Enemy = null
+
+func set_priority_enemy(enemy: Enemy) -> void:
+	if is_instance_valid(priority_enemy):
+		priority_enemy.set_priority_target(false)
+	priority_enemy = enemy if (is_instance_valid(enemy) and not enemy.is_dead) else null
+	if priority_enemy != null:
+		priority_enemy.set_priority_target(true)
 
 func tick(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> void:
+	if priority_enemy != null and (not is_instance_valid(priority_enemy) or priority_enemy.is_dead):
+		set_priority_enemy(null)
 	_fire_bullets(towers, enemies, dt)
 	_move_bullets(dt, enemies)
 
 func reset() -> void:
+	set_priority_enemy(null)
 	for bullet in bullets:
 		if is_instance_valid(bullet):
 			bullet.queue_free()
@@ -34,6 +45,31 @@ func _fire_bullets(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> vo
 		tower.tick_cooldown(dt)
 		if not tower.can_fire():
 			continue
+		if build_spot_manager != null:
+			var obs := build_spot_manager.get_target_obstacle()
+			if not obs.is_empty():
+				var obs_pos: Vector2 = obs["position"]
+				if tower.position.distance_squared_to(obs_pos) <= tower.attack_range * tower.attack_range:
+					var bullet: Bullet = BULLET_SCENE.instantiate()
+					bullet_layer.add_child(bullet)
+					var aim := obs_pos - tower.position
+					var launch := _get_launch_position(tower, aim)
+					bullet.rotation = aim.angle()
+					bullet.setup({
+						"position": launch,
+						"obstacle_pos": obs_pos,
+						"is_obstacle_shot": true,
+						"speed": tower.projectile_speed,
+						"damage": tower.damage,
+						"source_tower_type": tower.tower_type,
+						"obstacle_mult": tower.obstacle_mult,
+						"tier_level": tower.level,
+					})
+					bullets.append(bullet)
+					tower.mark_fired(tower.get_parent().to_global(obs_pos) if tower.get_parent() != null else obs_pos)
+					_spawn_muzzle_flash(launch, tower)
+					continue
+
 		var targets := _pick_targets(tower, enemies, tower.shot_count)
 		if not targets.is_empty():
 			for t_idx in range(targets.size()):
@@ -65,31 +101,6 @@ func _fire_bullets(towers: Array[Tower], enemies: Array[Enemy], dt: float) -> vo
 				bullets.append(bullet)
 			tower.mark_fired(targets[0].global_position)
 			_spawn_muzzle_flash(_get_launch_position(tower, targets[0].position - tower.position), tower)
-			continue
-
-		if build_spot_manager != null:
-			var obs := build_spot_manager.get_target_obstacle()
-			if not obs.is_empty():
-				var obs_pos: Vector2 = obs["position"]
-				if tower.position.distance_squared_to(obs_pos) <= tower.attack_range * tower.attack_range:
-					var bullet: Bullet = BULLET_SCENE.instantiate()
-					bullet_layer.add_child(bullet)
-					var aim := obs_pos - tower.position
-					var launch := _get_launch_position(tower, aim)
-					bullet.rotation = aim.angle()
-					bullet.setup({
-						"position": launch,
-						"obstacle_pos": obs_pos,
-						"is_obstacle_shot": true,
-						"speed": tower.projectile_speed,
-						"damage": tower.damage,
-						"source_tower_type": tower.tower_type,
-						"obstacle_mult": tower.obstacle_mult,
-						"tier_level": tower.level,
-					})
-					bullets.append(bullet)
-					tower.mark_fired(tower.get_parent().to_global(obs_pos) if tower.get_parent() != null else obs_pos)
-					_spawn_muzzle_flash(launch, tower)
 
 func _move_bullets(dt: float, enemies: Array[Enemy]) -> void:
 	for i in range(bullets.size() - 1, -1, -1):
@@ -172,6 +183,11 @@ func _pick_targets(tower: Tower, enemies: Array[Enemy], max_count: int) -> Array
 					return a.waypoint_index > b.waypoint_index
 				return a.position.x > b.position.x
 	)
+	if is_instance_valid(priority_enemy) and not priority_enemy.is_dead:
+		var p_idx := candidates.find(priority_enemy)
+		if p_idx > 0:
+			candidates.remove_at(p_idx)
+			candidates.push_front(priority_enemy)
 	var out: Array[Enemy] = []
 	for i in range(maxi(1, max_count)):
 		out.append(candidates[i % candidates.size()])

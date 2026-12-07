@@ -1,5 +1,7 @@
 extends Control
 
+const Icons := preload("res://scripts/ui/ui_icons.gd")
+
 @export var game_manager: GameManager
 @export var map_root: Node2D
 
@@ -49,6 +51,7 @@ var _wave_banner_timer: float = 0.0
 var _build_level: int = 0
 
 func _ready() -> void:
+	_configure_action_icons()
 	next_wave_button.pressed.connect(func(): game_manager.start_wave())
 	speed_button.pressed.connect(func(): game_manager.toggle_speed())
 	pause_button.pressed.connect(func(): game_manager.toggle_pause())
@@ -87,6 +90,26 @@ func _ready() -> void:
 	_refresh_ui()
 	_on_tower_selected(null)
 
+func _configure_action_icons() -> void:
+	%VolumeIcon.texture = Icons.texture(Icons.Kind.SOUND)
+	Icons.apply(next_wave_button, Icons.Kind.PLAY, "开始波次")
+	Icons.apply(speed_button, Icons.Kind.SPEED, "切换倍速")
+	Icons.apply(pause_button, Icons.Kind.PAUSE, "暂停")
+	Icons.apply(menu_button, Icons.Kind.SETTINGS, "设置")
+	Icons.apply(target_mode_button, Icons.Kind.TARGET, "切换攻击目标")
+	Icons.apply(upgrade_button, Icons.Kind.UPGRADE, "升级炮台")
+	Icons.apply(sell_button, Icons.Kind.SELL, "出售炮台")
+	Icons.apply(close_panel_button, Icons.Kind.CLOSE, "关闭炮台详情")
+	Icons.apply(auto_wave_button, Icons.Kind.AUTO, "自动开波")
+	Icons.apply(default_speed_button, Icons.Kind.SPEED, "默认倍速")
+	Icons.apply_texture(crit_text_button, preload("res://assets/textures/ui/icon_crit.png"), "暴击飘字", 26)
+	Icons.apply(vfx_button, Icons.Kind.SPARK, "粒子特效")
+	Icons.apply(home_button, Icons.Kind.HOME, "返回选关")
+	Icons.apply(help_button, Icons.Kind.HELP, "操作帮助")
+	Icons.apply(restart_button, Icons.Kind.RESTART, "重开本局")
+	Icons.apply(quit_game_button, Icons.Kind.EXIT, "退出游戏")
+	Icons.apply(resume_button, Icons.Kind.PLAY, "继续游戏", 32)
+
 func _process(delta: float) -> void:
 	if _wave_banner_timer > 0.0:
 		_wave_banner_timer = maxf(0.0, _wave_banner_timer - delta)
@@ -116,8 +139,9 @@ func _rebuild_tower_buttons() -> void:
 
 func _create_build_button(type_id: String, cfg: Dictionary) -> Button:
 	var button := Button.new()
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.custom_minimum_size = Vector2(52, 48)
-	button.theme_type_variation = &"SmallButton"
+	button.add_theme_font_size_override("font_size", 13)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.expand_icon = true
@@ -143,17 +167,21 @@ func _refresh_ui() -> void:
 	_refresh_skill_buttons()
 
 	if game_manager.phase == "idle" and game_manager.auto_wave_delay_remaining > 0.0 and SaveService.data.get("auto_wave_enabled", true):
-		next_wave_button.text = "开波 %.0f秒" % ceili(game_manager.auto_wave_delay_remaining)
+		Icons.set_value(next_wave_button, "%ds" % ceili(game_manager.auto_wave_delay_remaining))
+		Icons.describe(next_wave_button, "立即开始波次")
 		next_wave_button.disabled = game_manager.is_paused
 	elif game_manager.phase == "idle":
-		next_wave_button.text = "开始波次"
+		Icons.set_value(next_wave_button, "")
+		Icons.describe(next_wave_button, "开始波次")
 		next_wave_button.disabled = game_manager.is_paused
 	else:
-		next_wave_button.text = "交战中"
+		Icons.set_value(next_wave_button, "")
+		Icons.describe(next_wave_button, "交战中")
 		next_wave_button.disabled = true
 
-	speed_button.text = _format_speed_text(game_manager.speed_multiplier)
-	pause_button.text = "继续" if game_manager.is_paused else "暂停"
+	Icons.set_value(speed_button, _format_speed_text(game_manager.speed_multiplier))
+	pause_button.icon = Icons.texture(Icons.Kind.PLAY if game_manager.is_paused else Icons.Kind.PAUSE)
+	Icons.describe(pause_button, "继续" if game_manager.is_paused else "暂停")
 	pause_button.theme_type_variation = &"SelectedButton" if game_manager.is_paused else &""
 
 	if _last_phase != game_manager.phase:
@@ -177,7 +205,7 @@ func _refresh_ui() -> void:
 		var cost := int(cfg["cost"])
 		var is_selected: bool = (game_manager.selected_build_tower_type == type_id)
 		btn.disabled = game_manager.gold < cost
-		btn.theme_type_variation = &"SelectedButton" if is_selected else &"SmallButton"
+		btn.theme_type_variation = &"SelectedButton" if is_selected else &""
 
 	if game_manager.selected_tower != null and is_instance_valid(game_manager.selected_tower):
 		_on_tower_selected(game_manager.selected_tower)
@@ -195,15 +223,38 @@ func _on_tower_selected(tower: Tower) -> void:
 	var eff_crit := roundi(minf(0.85, tower.crit_chance + game_manager.get_effective_crit_bonus()) * 100.0)
 	var trait_txt := tower.get_tier_trait_label()
 	tower_info_label.text = "%s  %s\n%s\n伤害 %d · 暴击 %d%% · 射程 %.0f" % [str(cfg["name"]), stars, trait_txt, tower.damage, eff_crit, tower.attack_range]
-	target_mode_button.text = "目标 · %s" % tower.get_target_mode_label()
+	Icons.set_value(target_mode_button, tower.get_target_mode_label())
+	Icons.describe(target_mode_button, "切换攻击目标 · %s" % target_mode_button.text)
 	if tower.can_upgrade():
 		var up_cost := tower.get_upgrade_cost()
-		upgrade_button.text = "升级 · %d 金币" % up_cost
+		Icons.set_value(upgrade_button, str(up_cost))
+		Icons.describe(upgrade_button, "升级 · %d 金币" % up_cost)
 		upgrade_button.disabled = game_manager.gold < up_cost
 	else:
-		upgrade_button.text = "已满级"
+		Icons.set_value(upgrade_button, "")
+		Icons.describe(upgrade_button, "已满级")
 		upgrade_button.disabled = true
-	sell_button.text = "出售 · +%d 金币" % tower.get_sell_value()
+	Icons.set_value(sell_button, "+%d" % tower.get_sell_value())
+	Icons.describe(sell_button, "出售 · +%d 金币" % tower.get_sell_value())
+	_position_tower_panel(tower)
+
+func _position_tower_panel(tower: Tower) -> void:
+	tower_panel.reset_size()
+	var panel_size := tower_panel.size
+	var vp_size := get_viewport_rect().size
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		vp_size = Vector2(1280.0, 720.0)
+	var tower_pos: Vector2 = map_root.to_global(tower.position) if map_root != null else tower.global_position
+	const GAP := 44.0
+	const MARGIN := 16.0
+	const TOP_SAFE := 68.0
+	const BOTTOM_SAFE := 76.0
+	var px := tower_pos.x + GAP
+	if px + panel_size.x > vp_size.x - MARGIN:
+		px = tower_pos.x - GAP - panel_size.x
+	px = clampf(px, MARGIN, maxf(MARGIN, vp_size.x - panel_size.x - MARGIN))
+	var py := clampf(tower_pos.y - panel_size.y * 0.5, TOP_SAFE, maxf(TOP_SAFE, vp_size.y - BOTTOM_SAFE - panel_size.y))
+	tower_panel.position = Vector2(px, py)
 
 func _refresh_skill_buttons() -> void:
 	if game_manager == null:
@@ -281,10 +332,14 @@ func _format_speed_text(sp: float) -> String:
 	return "1.5×" if absf(sp - 1.5) < 0.1 else ("2×" if sp >= 1.75 else "1×")
 
 func _refresh_settings_labels() -> void:
-	auto_wave_button.text = "自动开波 · %s" % ("开" if bool(SaveService.data.get("auto_wave_enabled", true)) else "关")
-	default_speed_button.text = "默认倍速 · %s" % _format_speed_text(clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 2.0))
-	crit_text_button.text = "暴击飘字 · %s" % ("开" if bool(SaveService.data.get("show_crit_text", true)) else "关")
-	vfx_button.text = "粒子特效 · %s" % ("开" if bool(SaveService.data.get("vfx_enabled", true)) else "关")
+	_refresh_setting_toggle(auto_wave_button, "自动开波", bool(SaveService.data.get("auto_wave_enabled", true)))
+	Icons.set_value(default_speed_button, _format_speed_text(clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 2.0)))
+	_refresh_setting_toggle(crit_text_button, "暴击飘字", bool(SaveService.data.get("show_crit_text", true)))
+	_refresh_setting_toggle(vfx_button, "粒子特效", bool(SaveService.data.get("vfx_enabled", true)))
+
+func _refresh_setting_toggle(button: Button, setting_name: String, enabled: bool) -> void:
+	button.theme_type_variation = &"SelectedButton" if enabled else &""
+	Icons.describe(button, "%s · %s" % [setting_name, "开" if enabled else "关"])
 
 func _close_settings() -> void:
 	settings_overlay.visible = false

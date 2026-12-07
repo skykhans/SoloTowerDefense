@@ -42,6 +42,7 @@ var selected_tower: Tower = null
 var auto_wave_delay_remaining: float = 0.0
 var tutorial_step: String = "build"
 var all_obstacles_cleared: bool = false
+var lives_lost: bool = false
 var bonus_crit_chance: float = 0.0
 var bonus_drop_rate: float = 0.0
 var tactical_boost_level: int = 0
@@ -131,6 +132,7 @@ func reset_battle() -> void:
 	selected_tower = null
 	_tower_counter = 0
 	all_obstacles_cleared = false
+	lives_lost = false
 	tutorial_step = "complete" if SaveService.data.get("tutorial_completed", false) else "build"
 
 	var bg_lvl := clampi(int(lvl.get("bg_level_id", current_level_id)), 1, 30)
@@ -281,10 +283,24 @@ func handle_map_click(local_pos: Vector2) -> void:
 			select_tower(clicked_tower)
 		return
 
+	if selected_build_tower_type.is_empty():
+		var clicked_enemy := _find_enemy_at(local_pos)
+		if clicked_enemy != null:
+			quick_build_requested.emit(Vector2.INF)
+			select_tower(null)
+			if build_spot_manager != null:
+				build_spot_manager.set_target_obstacle(-1)
+			if tower_combat_system != null and tower_combat_system.priority_enemy == clicked_enemy:
+				_set_priority_enemy(null)
+			else:
+				_set_priority_enemy(clicked_enemy)
+			return
+
 	if selected_build_tower_type.is_empty() and build_spot_manager != null:
 		var obs_idx := build_spot_manager.find_obstacle_at(local_pos)
 		if obs_idx >= 0:
 			quick_build_requested.emit(Vector2.INF)
+			_set_priority_enemy(null)
 			build_spot_manager.set_target_obstacle(obs_idx)
 			select_tower(null)
 			return
@@ -494,6 +510,23 @@ func _find_tower_at(pos: Vector2) -> Tower:
 			return tower
 	return null
 
+func _find_enemy_at(pos: Vector2) -> Enemy:
+	var best: Enemy = null
+	var best_sq := INF
+	for enemy in enemies:
+		if not is_instance_valid(enemy) or enemy.is_dead:
+			continue
+		var hit_r := maxf(enemy.radius + 12.0, 26.0)
+		var dsq := enemy.position.distance_squared_to(pos)
+		if dsq <= hit_r * hit_r and dsq < best_sq:
+			best_sq = dsq
+			best = enemy
+	return best
+
+func _set_priority_enemy(enemy: Enemy) -> void:
+	if tower_combat_system != null:
+		tower_combat_system.set_priority_enemy(enemy)
+
 func _schedule_auto_wave_start(delay_seconds: float) -> void:
 	if is_game_over:
 		auto_wave_delay_remaining = 0.0
@@ -504,19 +537,22 @@ func _spawn_enemy(type_id: String, pos_override: Variant = null, wp_override: in
 	if enemy_layer == null or path_manager == null:
 		return
 	var cfg := ConfigService.get_enemy_config(type_id)
+	var lvl_cfg := ConfigService.get_level_config(current_level_id)
+	var wave_start := int(lvl_cfg.get("wave_start", 1))
+	var round_idx := maxi(1, wave - wave_start + 1)
 	var scale_lvl := current_level_id if current_level_id <= 30 else 8
 	var diff_scale := 1.0 + float(scale_lvl - 1) * 0.12
 	var hp_base := (45.0 + wave * 16.0 + pow(float(wave), 1.45) * 4.2) * diff_scale
-	var speed_base := 52.0 + wave * 4.5
+	var level_speed_bonus := float(mini(scale_lvl, 30) - 1) * 0.35
+	var speed_base := 34.0 + minf(float(round_idx - 1), 15.0) * 3.5 + maxf(0.0, float(round_idx - 16)) * 1.5 + level_speed_bonus
 	var hp := roundi(hp_base * float(cfg["hp_factor"]) * (1.8 if elite and type_id != "boss" else 1.0) * (0.45 if reward_scale < 1.0 else 1.0))
 	var shield_factor := float(cfg.get("shield_factor", 0.0))
-	if wave >= 20 and (type_id == "boss" or type_id == "heavy"):
+	if round_idx >= 15 and (type_id == "boss" or type_id == "heavy"):
 		shield_factor += 0.35
 	var shield_hp := roundi(hp * shield_factor) if shield_factor > 0.0 else 0
-	var lvl_cfg := ConfigService.get_level_config(current_level_id)
 	var hid_mod: Dictionary = lvl_cfg.get("modifier", {})
 	var speed_val := speed_base * float(cfg["speed_factor"]) * float(hid_mod.get("speed_mult", 1.0))
-	if wave >= 10 and type_id == "fast":
+	if round_idx >= 10 and type_id == "fast":
 		speed_val *= 1.15
 	var heal_amount := maxi(1, roundi(hp * float(cfg.get("heal_factor", 0.0)))) if cfg.has("heal_factor") else 0
 	var reward := maxi(1, roundi((12 + floori(wave * 1.8) + int(cfg["reward_bonus"])) * reward_scale))
@@ -580,6 +616,7 @@ func _move_enemies(dt: float) -> void:
 			eff_dmg -= sh_absorbed
 		if eff_dmg > 0:
 			lives = maxi(0, lives - eff_dmg)
+			lives_lost = true
 		if path_manager != null:
 			path_manager.set_base_defense(lives, max_lives, guardian_shield, max_guardian_shield)
 		if sh_absorbed > 0 and eff_dmg > 0:
@@ -588,6 +625,8 @@ func _move_enemies(dt: float) -> void:
 			_spawn_floating_text(enemy.position, "护盾抵挡 −%d" % sh_absorbed, Color(0.42, 0.88, 1.0, 1.0))
 		else:
 			_spawn_floating_text(enemy.position, "生命 −%d" % eff_dmg, Color("#e7a38d"))
+		if tower_combat_system != null and tower_combat_system.priority_enemy == enemy:
+			_set_priority_enemy(null)
 		enemies.erase(enemy)
 		enemy.queue_free()
 		state_changed.emit()
@@ -614,6 +653,8 @@ func _cleanup_dead_enemies() -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[i]
 		if not is_instance_valid(enemy):
+			if tower_combat_system != null and tower_combat_system.priority_enemy == enemy:
+				_set_priority_enemy(null)
 			enemies.remove_at(i)
 			continue
 		if not enemy.is_dead:
@@ -636,6 +677,8 @@ func _cleanup_dead_enemies() -> void:
 			for idx in range(count):
 				var offset_x := (idx - (count - 1) * 0.5) * 18.0
 				_spawn_enemy(split_type, enemy.position + Vector2(offset_x, 0.0), enemy.waypoint_index, 0.55)
+		if tower_combat_system != null and tower_combat_system.priority_enemy == enemy:
+			_set_priority_enemy(null)
 		enemies.remove_at(i)
 		enemy.queue_free()
 		state_changed.emit()
@@ -896,6 +939,8 @@ func _finish_battle(victory: bool) -> void:
 		save["tutorial_completed"] = true
 
 	var stars := 0
+	var no_life_lost := false
+	var cleared_all_obs := all_obstacles_cleared or (build_spot_manager != null and build_spot_manager.obstacles.is_empty())
 	var awarded_coins := 0
 	var first_clear_reward := 0
 	var awarded_stamina := 0
@@ -910,9 +955,9 @@ func _finish_battle(victory: bool) -> void:
 		if is_hidden:
 			SaveService.record_quest_stat("hidden_wins", 1)
 			ConfigService.roll_hidden_level()
-		var base_lives := int(level["starting_lives"])
-		stars = 3 if lives >= base_lives else (2 if lives >= ceili(base_lives * 0.6) else 1)
-		awarded_stamina = 2 + (3 if stars == 3 else 0) + (3 if is_hidden else 0) + (1 if all_obstacles_cleared else 0)
+		no_life_lost = (not lives_lost) and (lives >= max_lives)
+		stars = 1 + int(cleared_all_obs) + int(no_life_lost)
+		awarded_stamina = 2 + (3 if stars == 3 else 0) + (3 if is_hidden else 0) + (1 if cleared_all_obs else 0)
 		SaveService.add_stamina(awarded_stamina, true)
 		var item_keys := ["bomb", "freeze", "shield", "heal"]
 		awarded_item_id = item_keys[randi() % item_keys.size()]
@@ -953,6 +998,7 @@ func _finish_battle(victory: bool) -> void:
 	GameSession.set_result({
 		"result": "victory" if victory else "failure",
 		"level_id": current_level_id,
+		"bg_level_id": int(level.get("bg_level_id", current_level_id)),
 		"level_name": str(level["name"]),
 		"is_hidden": is_hidden,
 		"guardian_name": str(_active_guardian.get("name", "地球宝宝")),
@@ -966,7 +1012,8 @@ func _finish_battle(victory: bool) -> void:
 		"awarded_item_id": awarded_item_id,
 		"unlocked_level_id": unlocked_level_id,
 		"next_level_id": next_level_id,
-		"all_obstacles_cleared": all_obstacles_cleared,
+		"all_obstacles_cleared": cleared_all_obs,
+		"no_life_lost": no_life_lost,
 		"gained_xp": gained_xp,
 		"commander_old_level": xp_res["old_level"],
 		"commander_new_level": xp_res["new_level"],

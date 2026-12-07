@@ -1,6 +1,9 @@
 extends Control
 
+const Icons := preload("res://scripts/ui/ui_icons.gd")
 const CHAPTER_PREVIEWS := [1, 8, 12, 18, 24, 30]
+const STAGE_POSITIONS := [Vector2(50, 61), Vector2(222, 37), Vector2(400, 55), Vector2(578, 30), Vector2(750, 54)]
+const STAGE_BUTTON_SIZE := Vector2(62, 62)
 const MODULE_ICONS := {
 	"crit_lens": "res://assets/textures/ui/icon_crit.png",
 	"lucky_radar": "res://assets/textures/ui/icon_drop.png",
@@ -8,8 +11,9 @@ const MODULE_ICONS := {
 }
 
 @onready var background: TextureRect = %Background
-@onready var stage_row: HBoxContainer = %StageRow
+@onready var stage_row: Control = %StageRow
 @onready var preview_title: Label = %PreviewTitle
+@onready var stage_details: Label = %StageDetails
 @onready var start_button: Button = %StartButton
 @onready var loadout_overlay: ColorRect = %LoadoutOverlay
 @onready var coins_label: Label = %CoinsLabel
@@ -63,6 +67,10 @@ func _ready() -> void:
 
 	%LoadoutButton.pressed.connect(func(): loadout_overlay.visible = true)
 	%CloseLoadoutButton.pressed.connect(func(): loadout_overlay.visible = false)
+	%Track.points = PackedVector2Array(STAGE_POSITIONS)
+	%TrackEdge.points = %Track.points
+	_configure_action_icons()
+	Icons.set_value(start_button, str(SaveService.STAGE_ENTRY_COST))
 	start_button.pressed.connect(func(): _launch_stage(_preview_level))
 	prev_chapter_button.pressed.connect(func(): _switch_chapter(-1))
 	next_chapter_button.pressed.connect(func(): _switch_chapter(1))
@@ -86,6 +94,28 @@ func _ready() -> void:
 	SaveService.stamina_changed.connect(_on_stamina_changed)
 	_refresh()
 	_refresh_chapter()
+
+func _configure_action_icons() -> void:
+	Icons.apply(start_button, Icons.Kind.PLAY, "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST, 34)
+	Icons.apply(codex_button, Icons.Kind.BOOK, "图鉴")
+	Icons.apply(quests_button, Icons.Kind.QUESTS, "任务")
+	Icons.apply(%LoadoutButton, Icons.Kind.LOADOUT, "出战配置")
+	Icons.apply(prev_chapter_button, Icons.Kind.PREV, "上一章")
+	Icons.apply(next_chapter_button, Icons.Kind.NEXT, "下一章")
+	Icons.apply(quick_start_button, Icons.Kind.PIN, "挑战推荐关卡", 22)
+	Icons.apply(hidden_stage_button, Icons.Kind.PORTAL, "挑战秘境", 22)
+	Icons.apply(reroll_hidden_button, Icons.Kind.RESTART, "刷新秘境", 22)
+	Icons.apply(audio_button, Icons.Kind.SOUND, "切换音效")
+	Icons.apply(reset_button, Icons.Kind.RESTART, "重置存档")
+	Icons.apply(%CloseLoadoutButton, Icons.Kind.CLOSE, "关闭出战配置")
+	Icons.apply(close_codex_button, Icons.Kind.CLOSE, "关闭图鉴")
+	Icons.apply(close_quests_button, Icons.Kind.CLOSE, "关闭任务")
+	Icons.apply_texture(tab_towers, preload("res://assets/textures/towers/tiers/tower_cannon_lv1.png"), "炮台", 34)
+	Icons.apply_texture(tab_enemies, preload("res://assets/textures/enemies/enemy-normal-placeholder.png"), "敌人", 34)
+	Icons.apply_texture(tab_guardians, preload("res://assets/textures/guardians/guardian_earth.png"), "角色", 34)
+	Icons.apply_texture(tab_items, preload("res://assets/textures/ui/icon_orbital.png"), "道具", 28)
+	Icons.apply_texture(tab_modules, preload("res://assets/textures/ui/icon_crit.png"), "装备", 28)
+	Icons.apply_texture(tab_bases, preload("res://assets/textures/map/core_base.png"), "底座", 34)
 
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
@@ -112,12 +142,17 @@ func _refresh() -> void:
 	coins_label.text = str(coins)
 	_on_stamina_changed(SaveService.get_stamina(), SaveService.MAX_STAMINA, SaveService.get_stamina_countdown_secs())
 	var claim_cnt := SaveService.get_claimable_quest_count()
-	quests_button.text = "任务 %d" % claim_cnt if claim_cnt > 0 else "任务"
+	Icons.set_value(quests_button, str(claim_cnt) if claim_cnt > 0 else "")
+	Icons.describe(quests_button, "任务 · %d 项奖励可领取" % claim_cnt if claim_cnt > 0 else "任务")
 	quests_button.theme_type_variation = &"SelectedButton" if claim_cnt > 0 else &""
-	audio_button.text = "音效 · 开" if SaveService.data.get("audio_enabled", true) else "音效 · 关"
+	var audio_enabled := bool(SaveService.data.get("audio_enabled", true))
+	audio_button.icon = Icons.texture(Icons.Kind.SOUND if audio_enabled else Icons.Kind.MUTE)
+	Icons.describe(audio_button, "关闭音效" if audio_enabled else "开启音效")
 	var hidden := ConfigService.get_hidden_level()
-	hidden_stage_button.text = "秘境 · %s · %d 体力" % [str(hidden["name"]), SaveService.STAGE_ENTRY_COST]
-	hidden_stage_button.tooltip_text = str(hidden["modifier"]["desc"])
+	Icons.set_value(hidden_stage_button, str(SaveService.STAGE_ENTRY_COST))
+	Icons.describe(hidden_stage_button, "秘境 · %s · %d 体力\n%s" % [
+		str(hidden["name"]), SaveService.STAGE_ENTRY_COST, str(hidden["modifier"]["desc"])
+	])
 	_rebuild_guardian_bar()
 	_rebuild_module_bar()
 
@@ -135,34 +170,45 @@ func _refresh_chapter() -> void:
 	chapter_title_label.tooltip_text = str(chapter["description"])
 	_clear_children(stage_row)
 	_chapter_stages.clear()
-	for level_id: int in chapter["level_ids"]:
+	var level_ids: Array = chapter["level_ids"]
+	for index in range(level_ids.size()):
+		var level_id: int = level_ids[index]
 		var level := ConfigService.get_level_config(level_id)
 		var progress := SaveService.get_level_progress(level_id)
 		var stars := int(progress.get("best_stars", 0))
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(0, 66)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.text = "%02d  %s\n%s%s" % [level_id, str(level["name"]), "★".repeat(stars), "☆".repeat(3 - stars)]
+		button.custom_minimum_size = STAGE_BUTTON_SIZE
+		button.position = STAGE_POSITIONS[index] - STAGE_BUTTON_SIZE * 0.5
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.toggle_mode = true
+		button.text = "%02d" % level_id
+		Icons.describe(button, str(level["name"]))
 		button.pressed.connect(_select_stage.bind(level_id))
 		stage_row.add_child(button)
 		_chapter_stages[level_id] = button
+
+		var rating := Label.new()
+		rating.position = Vector2(0, STAGE_BUTTON_SIZE.y + 2)
+		rating.size.x = STAGE_BUTTON_SIZE.x
+		rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rating.add_theme_color_override("font_color", Color("#ffe6a3"))
+		rating.add_theme_color_override("font_outline_color", Color("#604426"))
+		rating.add_theme_constant_override("outline_size", 3)
+		rating.text = "★".repeat(stars)
+		button.add_child(rating)
 	_select_stage(_preview_level)
 
 func _select_stage(level_id: int) -> void:
 	_preview_level = level_id
 	var level := ConfigService.get_level_config(level_id)
-	var art := AtlasTexture.new()
-	art.atlas = load("res://assets/textures/backgrounds/level_%02d.png" % level_id)
-	# Battlefields leave the bottom half open for placement. Feature the skyline here.
-	art.region = Rect2(0, 0, art.atlas.get_width(), art.atlas.get_height() * 0.54)
-	art.filter_clip = true
-	background.texture = art
-	preview_title.text = "%02d  %s" % [level_id, str(level["name"])]
-	start_button.text = "开始挑战 · %d 体力" % SaveService.STAGE_ENTRY_COST
+	background.texture = load("res://assets/textures/backgrounds/level_%02d.png" % level_id)
+	preview_title.text = str(level["name"])
+	stage_details.text = "第 %02d 关  ·  %d 波" % [level_id, int(level["target_wave"])]
 	for id: int in _chapter_stages:
-		_chapter_stages[id].theme_type_variation = &"SelectedButton" if id == level_id else &""
+		_chapter_stages[id].set_pressed_no_signal(id == level_id)
 
-func _clear_children(container: Container) -> void:
+func _clear_children(container: Control) -> void:
 	for child in container.get_children():
 		container.remove_child(child)
 		child.queue_free()
@@ -187,6 +233,7 @@ func _rebuild_guardian_bar() -> void:
 		var gid := str(g["id"])
 		var is_sel := (gid == sel_id)
 		var gbtn := Button.new()
+		gbtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		gbtn.custom_minimum_size = Vector2(127, 52)
 		gbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gbtn.expand_icon = true
@@ -215,6 +262,7 @@ func _rebuild_module_bar() -> void:
 		var is_equipped := (mod_id == equipped_id)
 		var cost := int(mod["cost"])
 		var btn := Button.new()
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		btn.custom_minimum_size = Vector2(152, 52)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.expand_icon = true
@@ -348,7 +396,7 @@ func _render_codex() -> void:
 	if _codex_tab == "towers":
 		codex_action_button.visible = true
 		codex_action_button.disabled = false
-		codex_action_button.text = "查看 %d 级外观" % (_codex_tower_tier % Tower.MAX_LEVEL + 1)
+		Icons.apply(codex_action_button, Icons.Kind.UPGRADE, "查看 %d 级外观" % (_codex_tower_tier % Tower.MAX_LEVEL + 1))
 		for conn in codex_action_button.pressed.get_connections():
 			codex_action_button.pressed.disconnect(conn["callable"])
 		codex_action_button.pressed.connect(func():
@@ -359,7 +407,7 @@ func _render_codex() -> void:
 		var g_id := str(cur.get("id", "earth"))
 		var is_cur: bool = bool(cur.get("is_selected", false))
 		codex_action_button.visible = true
-		codex_action_button.text = "当前出战" if is_cur else "选择出战"
+		Icons.apply(codex_action_button, Icons.Kind.CHECK, "当前出战" if is_cur else "选择出战")
 		codex_action_button.disabled = is_cur
 		for conn in codex_action_button.pressed.get_connections():
 			codex_action_button.pressed.disconnect(conn["callable"])
@@ -372,6 +420,7 @@ func _render_codex() -> void:
 	for idx in range(items.size()):
 		var item := items[idx]
 		var ibtn := Button.new()
+		ibtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		ibtn.custom_minimum_size = Vector2(54, 54)
 		ibtn.expand_icon = true
 		var ipath := str(item["tex"])
@@ -423,16 +472,18 @@ func _render_quests() -> void:
 		var d_lbl := Label.new()
 		d_lbl.theme_type_variation = &"MutedLabel"
 		d_lbl.add_theme_font_size_override("font_size", 12)
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.text = "%s  |  奖励: %s" % [str(q["desc"]), " ".join(reward_parts)]
 		info.add_child(d_lbl)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(110, 38)
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.custom_minimum_size = Vector2(52, 38)
 		if bool(st["claimed"]):
-			btn.text = "已领取"
+			Icons.apply(btn, Icons.Kind.CHECK, "已领取", 22)
 			btn.disabled = true
 		elif bool(st["ready"]):
-			btn.text = "领取奖励"
+			Icons.apply(btn, Icons.Kind.GIFT, "领取奖励", 22)
 			btn.theme_type_variation = &"ActionButton"
 			btn.pressed.connect(func():
 				var claimed_q := SaveService.claim_quest_reward(qid)
@@ -442,7 +493,7 @@ func _render_quests() -> void:
 				_refresh()
 			)
 		else:
-			btn.text = "进行中"
+			Icons.apply(btn, Icons.Kind.TARGET, "进行中", 22)
 			btn.disabled = true
 		hbox.add_child(btn)
 		quests_list.add_child(row)

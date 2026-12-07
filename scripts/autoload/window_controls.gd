@@ -51,6 +51,7 @@ func _ready() -> void:
 
 func _make_win_btn(label_txt: String) -> Button:
 	var btn := Button.new()
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.custom_minimum_size = Vector2(26, 24)
 	btn.theme_type_variation = &"WindowButton"
 	btn.text = label_txt

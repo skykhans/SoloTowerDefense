@@ -764,10 +764,11 @@ func _init_levels() -> void:
 		for tower_id: String in TOWER_UNLOCK_LEVELS:
 			if lvl_id >= TOWER_UNLOCK_LEVELS[tower_id]:
 				avail.append(tower_id)
+		avail.sort_custom(func(a: String, b: String) -> bool: return int(TOWERS[a]["cost"]) < int(TOWERS[b]["cost"]))
 
 		var chapter_id := ((lvl_id - 1) / 5) + 1
-		var wave_start := 1 + int((lvl_id - 1) / 3)
-		var target_wave := 12 + lvl_id
+		var wave_start := 1
+		var target_wave := mini(20, 12 + int((lvl_id - 1) / 3))
 		var start_lives := maxi(10, 22 - int((lvl_id - 1) / 3))
 		var start_gold := 240 + (lvl_id - 1) * 16
 		var reward := 80 + lvl_id * 25
@@ -807,6 +808,10 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 	var title: String = HIDDEN_NAMES[rng.randi_range(0, HIDDEN_NAMES.size() - 1)]
 	var bg_lvl := rng.randi_range(1, 30)
 	var obs := _build_unique_obstacles(bg_lvl, pts, seed_val)
+	var hidden_avail: Array[String] = []
+	for tower_id: String in TOWER_UNLOCK_LEVELS:
+		hidden_avail.append(tower_id)
+	hidden_avail.sort_custom(func(a: String, b: String) -> bool: return int(TOWERS[a]["cost"]) < int(TOWERS[b]["cost"]))
 	_hidden_level = {
 		"id": 101,
 		"chapter_id": ((bg_lvl - 1) / 5) + 1,
@@ -820,7 +825,7 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 		"wave_start": 1,
 		"target_wave": 8,
 		"first_clear_coin_reward": 220,
-		"available_tower_types": TOWER_UNLOCK_LEVELS.keys(),
+		"available_tower_types": hidden_avail,
 		"obstacles": obs,
 	}
 	return _hidden_level
@@ -900,27 +905,39 @@ func get_base_for_level(level_id: int) -> Dictionary:
 	return b
 
 func create_wave_definition(wave: int, level_id: int) -> Dictionary:
-	var total := 10 + wave * 3
-	var entries: Array[Dictionary] = []
-	var is_elite_wave := wave % 5 == 0 or wave == int(get_level_config(level_id)["target_wave"])
-	# Secret stages use the roster of their generated battlefield.
+	var lvl_cfg := get_level_config(level_id)
+	var wave_start := int(lvl_cfg.get("wave_start", 1))
+	var round_idx := maxi(1, wave - wave_start + 1)
 	var roster_level := int(get_hidden_level()["bg_level_id"]) if level_id == 101 else level_id
+	var tier_offset := mini(3, int((roster_level - 1) / 8))
+	var total := 3 + mini(round_idx, 12) * 2 + maxi(0, round_idx - 12) + tier_offset
+	var pace_scale := maxf(0.85, 2.25 - float(round_idx - 1) * 0.11)
+
+	var entries: Array[Dictionary] = []
+	var is_elite_wave := wave % 5 == 0 or wave == int(lvl_cfg["target_wave"])
+	# Secret stages use the roster of their generated battlefield.
 	var unlocked := ENEMY_UNLOCK_LEVELS.keys().filter(func(id): return roster_level >= ENEMY_UNLOCK_LEVELS[id])
 	var leader: String = unlocked.back()
 	var remaining := total - int(is_elite_wave)
+	var min_normal := maxi(1, int(ceil(float(remaining) * 0.35)))
 	var mixes := {
-		"fast": [0.24, 0.38], "shield": [0.14, 0.58], "split": [0.12, 0.54],
-		"healer": [0.08, 0.64], "heavy": [0.13, 0.68],
-		"berserker": [0.10, 0.55], "stealth": [0.10, 0.45],
+		"fast": [0.22, 0.42], "shield": [0.14, 0.62], "split": [0.12, 0.58],
+		"healer": [0.08, 0.68], "heavy": [0.13, 0.72],
+		"berserker": [0.10, 0.58], "stealth": [0.10, 0.48],
 	}
 	for enemy_id: String in unlocked:
 		if not mixes.has(enemy_id) or (is_elite_wave and enemy_id == leader):
 			continue
+		var budget := remaining - min_normal
+		if budget <= 0:
+			break
 		var mix: Array = mixes[enemy_id]
-		var count := maxi(1, floori(total * float(mix[0])))
-		entries.append({"enemy_type": enemy_id, "count": count, "interval": mix[1]})
+		var want := maxi(1, floori(total * float(mix[0])))
+		var count := mini(want, budget)
+		entries.append({"enemy_type": enemy_id, "count": count, "interval": float(mix[1]) * pace_scale})
 		remaining -= count
-	entries.push_front({"enemy_type": "normal", "count": remaining, "interval": 0.50})
+	if remaining > 0:
+		entries.push_front({"enemy_type": "normal", "count": remaining, "interval": 0.55 * pace_scale})
 	if is_elite_wave:
-		entries.append({"enemy_type": leader, "count": 1, "interval": 1.1, "elite": true})
+		entries.append({"enemy_type": leader, "count": 1, "interval": 1.15, "elite": true})
 	return {"wave": wave, "entries": entries, "total_count": total}

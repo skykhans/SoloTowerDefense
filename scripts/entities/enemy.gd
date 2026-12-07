@@ -47,6 +47,7 @@ var _walk_phase: float = 0.0
 var _base_sprite_scale: Vector2 = Vector2.ONE
 var _gait: Vector3
 var _is_elite: bool
+var is_priority_target: bool = false
 
 func setup(params: Dictionary) -> void:
 	enemy_type = params.get("enemy_type", "normal")
@@ -158,6 +159,11 @@ func receive_heal(amount: float) -> void:
 	hp = minf(max_hp, hp + amount)
 	queue_redraw()
 
+func set_priority_target(focused: bool) -> void:
+	if is_priority_target != focused:
+		is_priority_target = focused
+		queue_redraw()
+
 func consume_split() -> Dictionary:
 	if not is_dead or has_split or split_into.is_empty() or split_count <= 0:
 		return {}
@@ -183,6 +189,14 @@ func _draw() -> void:
 
 	if enemy_type == "healer":
 		draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 24, Color(0.50, 0.74, 0.45, 0.68), 1.5, true)
+
+	if is_priority_target:
+		var r := radius + 5.0
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color("#aa5748"), 2.5, true)
+		draw_line(Vector2(-r - 5.0, 0.0), Vector2(-r + 3.0, 0.0), Color("#ffe8b5"), 2.2, true)
+		draw_line(Vector2(r - 3.0, 0.0), Vector2(r + 5.0, 0.0), Color("#ffe8b5"), 2.2, true)
+		draw_line(Vector2(0.0, -r - 5.0), Vector2(0.0, -r + 3.0), Color("#ffe8b5"), 2.2, true)
+		draw_line(Vector2(0.0, r - 3.0), Vector2(0.0, r + 5.0), Color("#ffe8b5"), 2.2, true)
 
 func _draw_meter(start: Vector2, width: float, ratio: float, tint: Color) -> void:
 	var end := start + Vector2(width, 0.0)
