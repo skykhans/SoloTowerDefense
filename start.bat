@@ -1,7 +1,3 @@
 @echo off
-setlocal
-
-set "ROOT=%~dp0"
-powershell -ExecutionPolicy Bypass -File "%ROOT%start.ps1"
-
-endlocal
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0start.ps1"
+if errorlevel 1 pause

@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/tower.gd" id="1_tower"]
+[ext_resource type="Texture2D" path="res://assets/textures/towers/tower-base-placeholder.png" id="2_base"]
+[ext_resource type="Texture2D" path="res://assets/textures/towers/tower-rapid-placeholder.png" id="3_turret"]
+
+[node name="Tower" type="Node2D"]
+script = ExtResource("1_tower")
+
+[node name="BaseSprite" type="Sprite2D" parent="."]
+texture = ExtResource("2_base")
+
+[node name="TurretSprite" type="Sprite2D" parent="."]
+texture = ExtResource("3_turret")
+
+[node name="LevelLabel" type="Label" parent="."]
+offset_left = -22.0
+offset_top = 18.0
+offset_right = 22.0
+offset_bottom = 36.0
+theme_override_font_sizes/font_size = 12
+text = "Lv.1"
+horizontal_alignment = 1

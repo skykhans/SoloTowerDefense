@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/hit_effect.gd" id="1_hit"]
+[ext_resource type="Texture2D" path="res://assets/textures/effects/hit-effect-core-placeholder.png" id="2_tex"]
+
+[node name="HitEffect" type="Node2D"]
+script = ExtResource("1_hit")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_tex")
+scale = Vector2(0.5, 0.5)
