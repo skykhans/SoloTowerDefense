@@ -14,17 +14,21 @@ signal collected(drop_type: String, value: int, pos: Vector2)
 
 var drop_type: String = "gold" # gold, chip, repair, stamina, item_bomb, item_freeze, item_shield, item_heal
 var value: int = 30
-var _life: float = 12.0
+var _life: float = 0.72
 var _elapsed: float = 0.0
 var _collected: bool = false
+var _start_pos: Vector2 = Vector2.ZERO
+var _fly_target: Vector2 = Vector2(-180.0, -320.0)
 
 func setup(type_id: String, pos: Vector2, val: int) -> void:
 	drop_type = type_id
 	position = pos
+	_start_pos = pos
 	value = val
-	_life = 12.0
+	_life = 0.65 if type_id == "gold" else 0.95
 	_elapsed = 0.0
 	_collected = false
+	_fly_target = Vector2(-180.0, -315.0) if type_id == "gold" else pos + Vector2(0.0, -45.0)
 
 func try_collect_at(local_pos: Vector2, radius: float = 28.0) -> bool:
 	if _collected:
@@ -43,8 +47,16 @@ func _collect() -> void:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if _elapsed <= 0.25:
+		# Little pop bounce up on spawn
+		var hop := sin((_elapsed / 0.25) * PI) * 18.0
+		position = _start_pos + Vector2(0.0, -hop)
+	else:
+		# Auto-magnetize smoothly to collection point & pick up automatically
+		var fly_t := clampf((_elapsed - 0.25) / maxf(0.15, _life - 0.25), 0.0, 1.0)
+		position = _start_pos.lerp(_fly_target, fly_t * fly_t)
 	if _elapsed >= _life:
-		queue_free()
+		_collect()
 		return
 	queue_redraw()
 

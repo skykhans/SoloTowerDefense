@@ -95,7 +95,7 @@ func load_save() -> Dictionary:
 		data["auto_wave_enabled"] = bool(data.get("auto_wave_enabled", true))
 		data["show_crit_text"] = bool(data.get("show_crit_text", true))
 		data["vfx_enabled"] = bool(data.get("vfx_enabled", true))
-		data["default_speed"] = clampf(float(data.get("default_speed", 1.0)), 1.0, 3.0)
+		data["default_speed"] = clampf(float(data.get("default_speed", 1.0)), 1.0, 2.0)
 		data["stamina"] = clampi(int(data.get("stamina", INITIAL_STAMINA)), 0, MAX_STAMINA)
 		var now_ts := int(Time.get_unix_time_from_system())
 		var raw_ts := int(data.get("stamina_last_ts", now_ts))
@@ -176,6 +176,7 @@ func get_commander_bonuses() -> Dictionary:
 		"level": lvl,
 		"damage_mult": 1.0 + float(step) * 0.04,
 		"start_gold_bonus": step * 10,
+		"gold_gain_mult": 1.0 + float(step) * 0.05,
 		"crit_bonus": float(step) * 0.01,
 		"wave_gold_bonus": 15 if lvl >= 2 else 0,
 		"cd_mult": 0.80 if lvl >= 3 else 1.0,

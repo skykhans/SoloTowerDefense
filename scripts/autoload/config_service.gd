@@ -206,12 +206,16 @@ const GUARDIANS: Dictionary = {
 		"leak_reduction": 0,
 		"shield_regen_interval": 0.0,
 		"gold_bonus": 40,
+		"gold_gain_mult": 1.10,
+		"guardian_damage": 18,
+		"guardian_interval": 0.65,
+		"guardian_range": 240.0,
 		"damage_mult": 1.0,
 		"range_mult": 1.0,
 		"crit_bonus": 0.0,
 		"drop_bonus": 0.0,
 		"cd_mult": 1.0,
-		"desc": "均衡型核心守护者：4层护盾与开局+40金币，稳健展开早期防线。",
+		"desc": "均衡守护核心：4层护盾与开局+40金币，自卫光弹协助守门且金币收益+10%！",
 	},
 	"titan": {
 		"id": "titan",
@@ -224,6 +228,10 @@ const GUARDIANS: Dictionary = {
 		"leak_reduction": 1,
 		"shield_regen_interval": 0.0,
 		"gold_bonus": 0,
+		"gold_gain_mult": 1.0,
+		"guardian_damage": 16,
+		"guardian_interval": 0.72,
+		"guardian_range": 230.0,
 		"damage_mult": 1.05,
 		"range_mult": 1.05,
 		"crit_bonus": 0.0,
@@ -242,6 +250,10 @@ const GUARDIANS: Dictionary = {
 		"leak_reduction": 0,
 		"shield_regen_interval": 16.0,
 		"gold_bonus": 20,
+		"gold_gain_mult": 1.0,
+		"guardian_damage": 18,
+		"guardian_interval": 0.68,
+		"guardian_range": 240.0,
 		"damage_mult": 1.0,
 		"range_mult": 1.0,
 		"crit_bonus": 0.0,
@@ -260,12 +272,16 @@ const GUARDIANS: Dictionary = {
 		"leak_reduction": 0,
 		"shield_regen_interval": 0.0,
 		"gold_bonus": 25,
+		"gold_gain_mult": 1.15,
+		"guardian_damage": 22,
+		"guardian_interval": 0.60,
+		"guardian_range": 250.0,
 		"damage_mult": 1.15,
 		"range_mult": 1.04,
 		"crit_bonus": 0.08,
 		"drop_bonus": 0.10,
 		"cd_mult": 0.92,
-		"desc": "王牌进攻光环：全炮台伤害+15%、暴击+8%、掉落率+10%，高速收割敌群！",
+		"desc": "王牌进攻光环：全炮台伤害+15%、暴击+8%、掉金与掉落率大幅提升！",
 	},
 }
 
@@ -595,7 +611,7 @@ func _init_levels() -> void:
 		var wave_start := 1 + int((lvl_id - 1) / 3)
 		var target_wave := 12 + lvl_id
 		var start_lives := maxi(10, 22 - int((lvl_id - 1) / 3))
-		var start_gold := 120 + (lvl_id - 1) * 14
+		var start_gold := 240 + (lvl_id - 1) * 16
 		var reward := 80 + lvl_id * 25
 
 		_levels[lvl_id] = {
@@ -641,7 +657,7 @@ func roll_hidden_level(custom_seed: int = 0) -> Dictionary:
 		"modifier": mod_cfg,
 		"is_hidden": true,
 		"starting_lives": 16,
-		"starting_gold": 220 + int(mod_cfg.get("extra_gold", 60)),
+		"starting_gold": 280 + int(mod_cfg.get("extra_gold", 60)),
 		"path_id": "path-hidden",
 		"wave_start": 1,
 		"target_wave": 8,
@@ -655,6 +671,22 @@ func get_hidden_level() -> Dictionary:
 	if _hidden_level.is_empty():
 		roll_hidden_level(4042)
 	return _hidden_level
+
+func get_tower_tier_summary(type_id: String, tier: int) -> String:
+	match type_id:
+		"rapid":
+			return ["1级(敏捷连射)：单管哨戒，造价低且攻速稳定", "2级(暴击跃升)：双联装火力，暴击率+8%与射速大增", "3级★(双连发弹幕)：三管金翼形态，每次齐射2枚追踪弹！"][clampi(tier - 1, 0, 2)]
+		"burst":
+			return ["1级(高速压制)：近距高频弹幕", "2级(重击暴伤)：三联装加农，暴击伤害提升+25%", "3级★(三向散射)：四联黄金翼形态，同时打击最多3个目标！"][clampi(tier - 1, 0, 2)]
+		"frost":
+			return ["1级(冰霜减速)：超音速导弹减速单个敌军", "2级(群体冰冻)：双飞翼导弹，造成48px范围冰冻溅射", "3级★(双发极寒风暴)：星穹冰翼形态，双发大范围强力减速！"][clampi(tier - 1, 0, 2)]
+		"cannon":
+			return ["1级(重炮溅射)：单炮轰击42px范围溅射", "2级(破盾重炮)：双联穿甲炮，对敌护盾造成2倍伤害", "3级★(超重震荡炮)：三炮黄金甲，大范围溅射附带减速与1.45倍清障！"][clampi(tier - 1, 0, 2)]
+		"sniper":
+			return ["1级(超远狙击)：单轨轨道激光高暴击单点秒杀", "2级(精密锁敌)：金翼轨道炮，暴击率+12%暴伤+35%", "3级★(贯穿连锁激光)：终极星光核心，命中后弹射连锁攻击2名友军！"][clampi(tier - 1, 0, 2)]
+		"mortar":
+			return ["1级(舰载轰炸)：斜角甲板范围轰炸68px", "2级(燃烧弹群)：重型黄金舰桥，轰炸扩大至88px并附带暴击", "3级★(双舰洗地)：全甲板3机编队，双倍轰炸次数与1.6倍拆障威力！"][clampi(tier - 1, 0, 2)]
+	return ""
 
 func get_quests() -> Array[Dictionary]:
 	return QUESTS

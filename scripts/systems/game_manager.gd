@@ -45,14 +45,13 @@ var all_obstacles_cleared: bool = false
 var bonus_crit_chance: float = 0.0
 var bonus_drop_rate: float = 0.0
 var tactical_boost_level: int = 0
-var obstacle_growth_score: int = 0
-var turret_growth_tier: int = 0
 var overclock_remaining: float = 0.0
 var item_cooldowns: Dictionary = {"bomb": 0.0, "freeze": 0.0, "shield": 0.0, "heal": 0.0}
 var _equipped_module: Dictionary = {}
 var _active_base: Dictionary = {}
 var _active_guardian: Dictionary = {}
 var _shield_regen_timer: float = 0.0
+var _guardian_attack_cd: float = 0.0
 
 var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
@@ -97,12 +96,11 @@ func reset_battle() -> void:
 	bonus_crit_chance = float(_equipped_module.get("crit_bonus", 0.0)) + float(cmd_bonuses["crit_bonus"]) + float(_active_base.get("crit_bonus", 0.0)) + float(_active_guardian.get("crit_bonus", 0.0))
 	bonus_drop_rate = float(_equipped_module.get("drop_bonus", 0.0)) + float(cmd_bonuses["drop_bonus"]) + float(_active_base.get("drop_bonus", 0.0)) + float(_active_guardian.get("drop_bonus", 0.0)) + float(hid_mod.get("drop_bonus", 0.0))
 	tactical_boost_level = 0
-	obstacle_growth_score = 0
-	turret_growth_tier = 0
 	for k in item_cooldowns.keys():
 		item_cooldowns[k] = 0.0
 	overclock_remaining = 4.0 if str(hid_mod.get("id", "")) == "overcharge" else 0.0
 	_shield_regen_timer = 0.0
+	_guardian_attack_cd = 0.0
 	if tower_combat_system != null:
 		tower_combat_system.bonus_crit_chance = bonus_crit_chance
 
@@ -115,7 +113,8 @@ func reset_battle() -> void:
 	wave = int(lvl["wave_start"])
 	kills = 0
 	is_paused = false
-	speed_multiplier = clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 3.0)
+	speed_multiplier = clampf(float(SaveService.data.get("default_speed", 1.0)), 1.0, 2.0)
+	_apply_pause_state(false)
 	is_game_over = false
 	is_victory = false
 	phase = "idle"
@@ -172,6 +171,7 @@ func _process(delta: float) -> void:
 			state_changed.emit()
 
 	var combat_delta := sim_delta * (1.35 if overclock_remaining > 0.0 else 1.0)
+	_tick_guardian_defense(combat_delta)
 
 	for tower in towers:
 		if is_instance_valid(tower):
@@ -335,9 +335,8 @@ func create_tower(type_id: String, pos: Vector2) -> Tower:
 		"base_color": _active_base.get("color", Color.WHITE),
 		"spent_gold": cost,
 	})
-	if turret_growth_tier > 0:
-		tower.apply_growth_tier(turret_growth_tier)
 	towers.append(tower)
+	tower.is_aura_paused = is_paused
 	tower.scale = Vector2(0.55, 0.55)
 	var pop_tween := tower.create_tween()
 	pop_tween.tween_property(tower, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -394,14 +393,28 @@ func sell_selected_tower() -> void:
 func toggle_pause() -> void:
 	if is_game_over:
 		return
-	is_paused = not is_paused
+	_apply_pause_state(not is_paused)
 	state_changed.emit()
 
+func _apply_pause_state(paused: bool) -> void:
+	is_paused = paused
+	var mode := Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+	if enemy_layer != null:
+		enemy_layer.process_mode = mode
+	if tower_combat_system != null:
+		if tower_combat_system.bullet_layer != null:
+			tower_combat_system.bullet_layer.process_mode = mode
+		if tower_combat_system.effect_layer != null:
+			tower_combat_system.effect_layer.process_mode = mode
+	for t in towers:
+		if is_instance_valid(t):
+			t.is_aura_paused = paused
+
 func toggle_speed() -> void:
-	if speed_multiplier < 1.5:
+	if speed_multiplier < 1.25:
+		speed_multiplier = 1.5
+	elif speed_multiplier < 1.75:
 		speed_multiplier = 2.0
-	elif speed_multiplier < 2.5:
-		speed_multiplier = 3.0
 	else:
 		speed_multiplier = 1.0
 	state_changed.emit()
@@ -419,28 +432,51 @@ func _on_obstacle_hit(obs_pos: Vector2, amount: float) -> void:
 		var reward := int(res.get("reward", 30))
 		gold += reward
 		SaveService.record_quest_stat("obstacles", 1)
-		var g_pts := 35 + (current_level_id if current_level_id <= 30 else 8) * 2
-		obstacle_growth_score += g_pts
 		_spawn_vfx_burst(res["position"], Color(0.95, 0.72, 0.28), 46.0, 10, 0.3)
 		AudioManager.play_sfx("enemy_death")
 		_spawn_gold_popup(res["position"], reward)
-		_spawn_floating_text(res["position"] + Vector2(0.0, -14.0), "+%d 成长分" % g_pts, Color(0.52, 0.96, 1.0, 1.0))
 		_spawn_obstacle_surprise_drop(res["position"])
 		if res.get("all_cleared", false):
 			all_obstacles_cleared = true
 			gold += 100
-			obstacle_growth_score += 80
 			SaveService.record_quest_stat("all_clears", 1)
 			SaveService.add_stamina(2, true)
-			_spawn_floating_text(res["position"] + Vector2(0.0, -28.0), "全清 +100g +80分 +2⚡!", Color(0.45, 0.98, 0.62, 1.0))
-		var new_tier := int(obstacle_growth_score / 60)
-		if new_tier > turret_growth_tier:
-			turret_growth_tier = new_tier
-			for t in towers:
-				if is_instance_valid(t):
-					t.apply_growth_tier(turret_growth_tier)
-			_spawn_floating_text(res["position"] + Vector2(0.0, -42.0), "炮台成长 Lv.%d！升级-%d%% 火力+%d%%" % [turret_growth_tier, mini(45, turret_growth_tier * 10), turret_growth_tier * 6], Color(1.0, 0.88, 0.35, 1.0))
+			_spawn_floating_text(res["position"] + Vector2(0.0, -24.0), "全清 +100g +2⚡!", Color(0.45, 0.98, 0.62, 1.0))
 		state_changed.emit()
+
+func _tick_guardian_defense(dt: float) -> void:
+	if path_manager == null or path_manager.waypoints.is_empty() or enemies.is_empty():
+		return
+	_guardian_attack_cd = maxf(0.0, _guardian_attack_cd - dt)
+	if _guardian_attack_cd > 0.0 or tower_combat_system == null or tower_combat_system.bullet_layer == null:
+		return
+	var g_pos := path_manager.waypoints[-1]
+	var g_range := float(_active_guardian.get("guardian_range", 240.0))
+	var range_sq := g_range * g_range
+	var target: Enemy = null
+	var best_wp := -1
+	for e in enemies:
+		if not is_instance_valid(e) or e.is_dead:
+			continue
+		if g_pos.distance_squared_to(e.position) <= range_sq and e.waypoint_index > best_wp:
+			best_wp = e.waypoint_index
+			target = e
+	if target == null:
+		return
+	var bullet: Bullet = TowerCombatSystem.BULLET_SCENE.instantiate()
+	tower_combat_system.bullet_layer.add_child(bullet)
+	bullet.setup({
+		"position": g_pos,
+		"target": target,
+		"speed": 460.0,
+		"damage": int(_active_guardian.get("guardian_damage", 18)),
+		"source_tower_type": "rapid",
+		"crit_chance": 0.12,
+		"crit_multiplier": 1.65,
+		"tier_level": 2,
+	})
+	tower_combat_system.bullets.append(bullet)
+	_guardian_attack_cd = float(_active_guardian.get("guardian_interval", 0.65))
 
 func _find_tower_at(pos: Vector2) -> Tower:
 	var click_sq := TOWER_CLICK_RADIUS * TOWER_CLICK_RADIUS
@@ -573,14 +609,16 @@ func _cleanup_dead_enemies() -> void:
 		if not enemy.is_dead:
 			continue
 		var split_info := enemy.consume_split()
-		gold += enemy.reward
+		var cmd_mult := float(SaveService.get_commander_bonuses().get("gold_gain_mult", 1.0))
+		var g_mult := float(_active_guardian.get("gold_gain_mult", 1.0))
+		var coin_drop := maxi(1, roundi(float(enemy.reward) * cmd_mult * g_mult))
 		kills += 1
 		SaveService.record_quest_stat("kills", 1)
 		SaveService.record_quest_stat("bounty_kills", 1)
 		var e_cfg := ConfigService.get_enemy_config(enemy.enemy_type)
 		_spawn_vfx_burst(enemy.position, e_cfg.get("color", Color(1.0, 0.4, 0.4)), 34.0 if enemy.enemy_type != "boss" else 64.0, 10, 0.28)
 		AudioManager.play_sfx("enemy_death")
-		_spawn_gold_popup(enemy.position, enemy.reward)
+		_create_drop_node("gold", enemy.position + Vector2(randf_range(-8.0, 8.0), randf_range(-6.0, 6.0)), coin_drop)
 		_try_spawn_loot_drop(enemy.position, enemy.enemy_type)
 		if not split_info.is_empty():
 			var count := int(split_info["count"])
@@ -915,8 +953,6 @@ func _finish_battle(victory: bool) -> void:
 		"unlocked_level_id": unlocked_level_id,
 		"next_level_id": next_level_id,
 		"all_obstacles_cleared": all_obstacles_cleared,
-		"obstacle_growth_score": obstacle_growth_score,
-		"turret_growth_tier": turret_growth_tier,
 		"gained_xp": gained_xp,
 		"commander_old_level": xp_res["old_level"],
 		"commander_new_level": xp_res["new_level"],

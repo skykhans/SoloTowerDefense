@@ -1,16 +1,20 @@
 class_name Tower
 extends Node2D
 
-const MAX_LEVEL := 4
+const MAX_LEVEL := 3
 
 const TEXTURE_MAP: Dictionary = {
-	"rapid": "res://assets/textures/towers/tower-rapid-placeholder.png",
-	"cannon": "res://assets/textures/towers/tower-cannon-placeholder.png",
-	"frost": "res://assets/textures/towers/tower-frost-placeholder.png",
-	"burst": "res://assets/textures/towers/tower-burst-placeholder.png",
-	"sniper": "res://assets/textures/towers/tower-sniper-placeholder.png",
-	"mortar": "res://assets/textures/towers/tower-mortar-placeholder.png",
+	"rapid": "res://assets/textures/towers/tiers/tower_rapid_lv1.png",
+	"cannon": "res://assets/textures/towers/tiers/tower_cannon_lv1.png",
+	"frost": "res://assets/textures/towers/tiers/tower_frost_lv1.png",
+	"burst": "res://assets/textures/towers/tiers/tower_burst_lv1.png",
+	"sniper": "res://assets/textures/towers/tiers/tower_sniper_lv1.png",
+	"mortar": "res://assets/textures/towers/tiers/tower_mortar_lv1.png",
 }
+
+static func get_tier_texture_path(type_id: String, lvl: int) -> String:
+	var tid := type_id if TEXTURE_MAP.has(type_id) else "rapid"
+	return "res://assets/textures/towers/tiers/tower_%s_lv%d.png" % [tid, clampi(lvl, 1, MAX_LEVEL)]
 
 @onready var base_sprite: Sprite2D = $BaseSprite
 @onready var turret_sprite: Sprite2D = $TurretSprite
@@ -34,8 +38,13 @@ var spent_gold: int = 0
 var target_mode: String = "furthest" # furthest, lowest_hp, highest_hp
 var is_selected: bool = false
 var upgrade_ready: bool = false
-var growth_tier: int = 0
-var upgrade_discount: float = 0.0
+var shot_count: int = 1
+var chain_hits: int = 0
+var shield_mult: float = 1.0
+var splash_slow: bool = false
+var obstacle_mult: float = 1.0
+var _aura_phase: float = 0.0
+var is_aura_paused: bool = false
 
 func setup(params: Dictionary) -> void:
 	tower_id = params.get("tower_id", "")
@@ -53,6 +62,12 @@ func setup(params: Dictionary) -> void:
 	base_color = params.get("base_color", Color.WHITE)
 	cooldown = 0.0
 	spent_gold = int(params.get("spent_gold", 70))
+	shot_count = 1
+	chain_hits = 0
+	shield_mult = 1.0
+	splash_slow = false
+	obstacle_mult = 1.0
+	_aura_phase = 0.0
 	position = params.get("position", Vector2.ZERO)
 
 	if is_inside_tree():
@@ -60,18 +75,24 @@ func setup(params: Dictionary) -> void:
 	else:
 		ready.connect(_apply_visuals, CONNECT_ONE_SHOT)
 
+func _process(delta: float) -> void:
+	if level >= 2 and not is_aura_paused:
+		_aura_phase += delta * (1.1 if level == 2 else 1.8)
+		queue_redraw()
+
 func _apply_visuals() -> void:
-	var tex_path: String = TEXTURE_MAP.get(tower_type, TEXTURE_MAP["rapid"])
+	var tex_path: String = get_tier_texture_path(tower_type, level)
 	if ResourceLoader.exists(tex_path):
 		turret_sprite.texture = load(tex_path)
 	turret_sprite.modulate = Color.WHITE
+	var visual_size := 46.0 if level == 1 else (52.0 if level == 2 else 58.0)
 	if turret_sprite.texture != null and turret_sprite.texture.get_size().x > 0.0:
-		var s := 48.0 / turret_sprite.texture.get_size().x
+		var s := visual_size / turret_sprite.texture.get_size().x
 		turret_sprite.scale = Vector2(s, s)
 	if base_sprite.texture != null and base_sprite.texture.get_size().x > 0.0:
-		var bs := 54.0 / base_sprite.texture.get_size().x
+		var bs := (52.0 if level < 3 else 58.0) / base_sprite.texture.get_size().x
 		base_sprite.scale = Vector2(bs, bs)
-	base_sprite.modulate = base_color
+	base_sprite.modulate = base_color if level < 3 else base_color.lerp(Color(1.0, 0.9, 0.45), 0.35)
 	level_label.visible = false
 	queue_redraw()
 
@@ -93,19 +114,7 @@ func mark_fired(target_pos: Vector2) -> void:
 
 func get_upgrade_cost() -> int:
 	var level_step := level - 1
-	var raw_cost := spent_gold * 0.24 + 24.0 + level_step * 26.0
-	return maxi(12, roundi(raw_cost * (1.0 - upgrade_discount)))
-
-func apply_growth_tier(new_tier: int) -> void:
-	if new_tier <= growth_tier:
-		return
-	var gained := new_tier - growth_tier
-	growth_tier = new_tier
-	upgrade_discount = minf(0.45, float(growth_tier) * 0.10)
-	for _i in range(gained):
-		damage = maxi(damage + 1, roundi(float(damage) * 1.06))
-		fire_interval = maxf(0.14, fire_interval * 0.96)
-	queue_redraw()
+	return roundi(spent_gold * 0.28 + 26.0 + level_step * 28.0)
 
 func get_sell_value() -> int:
 	return roundi(spent_gold * 0.7)
@@ -120,42 +129,102 @@ func upgrade(cost: int) -> void:
 	level += 1
 	match tower_type:
 		"rapid":
-			damage = roundi(damage * 1.2 + 2.0)
-			attack_range += 6.0
-			fire_interval = maxf(0.2, fire_interval * 0.88)
-			projectile_speed += 18.0
-		"cannon":
-			damage = roundi(damage * 1.32 + 6.0)
+			damage = roundi(damage * 1.28 + 3.0)
 			attack_range += 10.0
-			fire_interval = maxf(0.72, fire_interval * 0.94)
-			splash_radius += 8.0
-			projectile_speed += 12.0
-		"frost":
-			damage = roundi(damage * 1.18 + 2.0)
-			attack_range += 12.0
-			fire_interval = maxf(0.62, fire_interval * 0.92)
-			slow_factor = maxf(0.34, slow_factor - 0.06)
-			slow_duration += 0.2
-			projectile_speed += 15.0
-		"burst":
-			damage = roundi(damage * 1.16 + 1.0)
-			attack_range += 4.0
-			fire_interval = maxf(0.14, fire_interval * 0.9)
-			projectile_speed += 16.0
-		"sniper":
-			damage = roundi(damage * 1.28 + 8.0)
-			attack_range += 12.0
-			fire_interval = maxf(1.05, fire_interval * 0.95)
+			fire_interval = maxf(0.18, fire_interval * 0.85)
 			projectile_speed += 25.0
-		"mortar":
-			damage = roundi(damage * 1.24 + 7.0)
+			if level == 2:
+				crit_chance = minf(0.65, crit_chance + 0.08)
+			elif level == 3:
+				shot_count = 2
+				crit_chance = minf(0.75, crit_chance + 0.12)
+		"cannon":
+			damage = roundi(damage * 1.38 + 8.0)
+			attack_range += 12.0
+			fire_interval = maxf(0.72, fire_interval * 0.92)
+			projectile_speed += 16.0
+			if level == 2:
+				splash_radius = maxf(splash_radius + 14.0, 58.0)
+				shield_mult = 2.0
+			elif level == 3:
+				splash_radius = maxf(splash_radius + 18.0, 78.0)
+				shield_mult = 2.2
+				splash_slow = true
+				slow_factor = 0.65
+				slow_duration = 1.0
+				obstacle_mult = 1.45
+		"frost":
+			damage = roundi(damage * 1.25 + 3.0)
+			attack_range += 14.0
+			fire_interval = maxf(0.60, fire_interval * 0.90)
+			slow_factor = maxf(0.34, slow_factor - 0.10)
+			slow_duration += 0.35
+			projectile_speed += 20.0
+			if level == 2:
+				splash_radius = 48.0
+				splash_slow = true
+			elif level == 3:
+				splash_radius = 74.0
+				splash_slow = true
+				shot_count = 2
+		"burst":
+			damage = roundi(damage * 1.24 + 2.0)
 			attack_range += 8.0
-			fire_interval = maxf(1.0, fire_interval * 0.96)
-			splash_radius += 10.0
-			projectile_speed += 10.0
+			fire_interval = maxf(0.14, fire_interval * 0.88)
+			projectile_speed += 20.0
+			if level == 2:
+				crit_multiplier += 0.25
+			elif level == 3:
+				shot_count = 3
+		"sniper":
+			damage = roundi(damage * 1.35 + 12.0)
+			attack_range += 18.0
+			fire_interval = maxf(1.0, fire_interval * 0.92)
+			projectile_speed += 35.0
+			if level == 2:
+				crit_chance = minf(0.75, crit_chance + 0.12)
+				crit_multiplier += 0.35
+			elif level == 3:
+				chain_hits = 2
+				crit_chance = minf(0.85, crit_chance + 0.14)
+				crit_multiplier += 0.40
+		"mortar":
+			damage = roundi(damage * 1.30 + 10.0)
+			attack_range += 12.0
+			fire_interval = maxf(0.95, fire_interval * 0.92)
+			projectile_speed += 14.0
+			if level == 2:
+				splash_radius = maxf(splash_radius + 18.0, 88.0)
+				crit_chance = minf(0.65, crit_chance + 0.06)
+			elif level == 3:
+				splash_radius = maxf(splash_radius + 20.0, 108.0)
+				shot_count = 2
+				obstacle_mult = 1.60
+	_apply_visuals()
+	if turret_sprite != null:
+		var base_s := turret_sprite.scale
+		turret_sprite.scale = base_s * 1.28
+		var tw := turret_sprite.create_tween()
+		tw.tween_property(turret_sprite, "scale", base_s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if level_label != null:
 		level_label.text = "Lv.%d" % level
 	queue_redraw()
+
+func get_tier_trait_label() -> String:
+	match tower_type:
+		"rapid":
+			return "敏捷连射" if level == 1 else ("暴击提升" if level == 2 else "★ 双连发弹幕")
+		"cannon":
+			return "范围重炮" if level == 1 else ("破盾2.0x" if level == 2 else "★ 震荡减速/清障")
+		"frost":
+			return "单体减速" if level == 1 else ("群体冰冻" if level == 2 else "★ 双发极寒风暴")
+		"burst":
+			return "高速压制" if level == 1 else ("重击暴伤" if level == 2 else "★ 三向扇形散射")
+		"sniper":
+			return "超远狙击" if level == 1 else ("精密锁敌" if level == 2 else "★ 贯穿连锁激光")
+		"mortar":
+			return "大域轰炸" if level == 1 else ("燃烧溅射" if level == 2 else "★ 双舰洗地/拆障")
+	return ""
 
 func set_selected(selected: bool) -> void:
 	is_selected = selected
@@ -185,17 +254,19 @@ func get_target_mode_label() -> String:
 			return "最靠前"
 
 func _draw() -> void:
+	if level == 2:
+		draw_arc(Vector2.ZERO, 29.0, _aura_phase, _aura_phase + PI * 1.4, 24, Color(0.42, 0.88, 1.0, 0.72), 2.2)
+	elif level >= 3:
+		draw_circle(Vector2.ZERO, 31.0, Color(1.0, 0.86, 0.28, 0.14))
+		draw_arc(Vector2.ZERO, 32.0, _aura_phase, _aura_phase + TAU, 28, Color(1.0, 0.88, 0.34, 0.88), 2.5)
+		for k in range(4):
+			var ang := _aura_phase + float(k) * (PI * 0.5)
+			var orb_pos := Vector2(cos(ang), sin(ang)) * 32.0
+			draw_circle(orb_pos, 3.2, Color(1.0, 0.95, 0.55, 0.95))
 	if is_selected:
 		draw_circle(Vector2.ZERO, attack_range, Color(0.35, 0.78, 1.0, 0.12))
 		draw_arc(Vector2.ZERO, attack_range, 0.0, TAU, 48, Color(0.45, 0.85, 1.0, 0.65), 2.0)
 		draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.35, 0.95), 2.5)
-	# Level pips at bottom of base
-	var pip_spacing := 9.0
-	var start_x := -(level - 1) * pip_spacing * 0.5
-	for i in range(level):
-		var px := start_x + i * pip_spacing
-		draw_circle(Vector2(px, 24.0), 3.4, Color(1.0, 0.84, 0.25, 0.98))
-		draw_arc(Vector2(px, 24.0), 3.4, 0.0, TAU, 12, Color(0.12, 0.14, 0.18, 0.9), 1.0)
 	if upgrade_ready:
 		draw_circle(Vector2(20.0, -20.0), 5.5, Color(0.25, 0.95, 0.48))
 		draw_arc(Vector2(20.0, -20.0), 5.5, 0.0, TAU, 12, Color(0.08, 0.15, 0.1, 0.9), 1.2)

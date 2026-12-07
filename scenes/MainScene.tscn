@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/systems/path_manager.gd" id="2_pm"]
@@ -17,6 +17,9 @@
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_overclock.png" id="15_overclock"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/icon_boost.png" id="16_boost"]
 [ext_resource type="Script" path="res://scripts/systems/terrain_backdrop.gd" id="17_tb"]
+[ext_resource type="Texture2D" path="res://assets/textures/ui/icon_freeze.png" id="18_freeze"]
+[ext_resource type="Texture2D" path="res://assets/textures/ui/icon_shield.png" id="19_shield"]
+[ext_resource type="Texture2D" path="res://assets/textures/ui/icon_heal.png" id="20_heal"]
 
 [node name="MainScene" type="Node2D"]
 
@@ -93,9 +96,9 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -330.0
+offset_left = -380.0
 offset_top = 8.0
-offset_right = 330.0
+offset_right = 380.0
 offset_bottom = 58.0
 grow_horizontal = 2
 
@@ -115,7 +118,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.44, 1)
 theme_override_font_sizes/font_size = 20
-text = "120"
+text = "240"
 vertical_alignment = 1
 
 [node name="WaveProgressBar" type="ProgressBar" parent="HUD/BattleUI/TopBar/HBox"]
@@ -189,9 +192,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -340.0
+offset_left = -460.0
 offset_top = -76.0
-offset_right = 340.0
+offset_right = 460.0
 offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -209,31 +212,60 @@ alignment = 1
 
 [node name="SkillBar" type="HBoxContainer" parent="HUD/BattleUI/BottomBar/BottomHBox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="OrbitalButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/SkillBar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 52)
+custom_minimum_size = Vector2(64, 52)
 layout_mode = 2
-text = "Q"
+text = "×5"
 icon = ExtResource("14_orbital")
+expand_icon = true
+
+[node name="FreezeButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/SkillBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 52)
+layout_mode = 2
+text = "×5"
+icon = ExtResource("18_freeze")
 expand_icon = true
 
 [node name="OverclockButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/SkillBar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 52)
+custom_minimum_size = Vector2(64, 52)
 layout_mode = 2
-text = "E"
-icon = ExtResource("15_overclock")
+text = "×5"
+icon = ExtResource("19_shield")
+expand_icon = true
+
+[node name="HealButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/SkillBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 52)
+layout_mode = 2
+text = "×5"
+icon = ExtResource("20_heal")
 expand_icon = true
 
 [node name="BoostButton" type="Button" parent="HUD/BattleUI/BottomBar/BottomHBox/SkillBar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(68, 52)
+custom_minimum_size = Vector2(64, 52)
 layout_mode = 2
 text = "80"
 icon = ExtResource("16_boost")
 expand_icon = true
+
+[node name="QuickBuildPopup" type="PanelContainer" parent="HUD/BattleUI"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_right = 340.0
+offset_bottom = 66.0
+
+[node name="QuickBuildRow" type="HBoxContainer" parent="HUD/BattleUI/QuickBuildPopup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
 
 [node name="TowerPanel" type="PanelContainer" parent="HUD/BattleUI"]
 unique_name_in_owner = true
@@ -381,7 +413,7 @@ text = "✨ 粒子特效: 开"
 
 [node name="IconActions" type="HBoxContainer" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="HomeButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/IconActions"]
@@ -405,12 +437,20 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "↻"
 
+[node name="QuitGameButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox/IconActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 52)
+layout_mode = 2
+modulate = Color(1, 0.72, 0.72, 1)
+theme_override_font_sizes/font_size = 20
+text = "✕"
+
 [node name="HelpTipLabel" type="Label" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "1~6 选塔 · Q 轰炸 · E 超频 · 点击障碍物可拆除赚金币"
+text = "1~6 造塔(或点空地直接建塔) · Q/W/E/R 道具 · 击敌掉金币自动捡取 · 3级炮塔进化"
 horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="HUD/BattleUI/SettingsOverlay/CenterContainer/SettingsCard/VBox"]

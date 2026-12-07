@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/home_ui.gd" id="1_home"]
 [ext_resource type="Theme" path="res://assets/themes/tactical_theme.tres" id="2_theme"]
 [ext_resource type="Texture2D" path="res://assets/textures/backgrounds/level_01.png" id="3_bg"]
 [ext_resource type="Texture2D" path="res://assets/textures/icon.png" id="4_logo"]
 [ext_resource type="Script" path="res://scripts/ui/home_map_canvas.gd" id="5_canvas"]
+[ext_resource type="Texture2D" path="res://assets/textures/ui/icon_stamina.png" id="6_stamina"]
 
 [node name="HomeScene" type="Control"]
 layout_mode = 3
@@ -53,7 +54,7 @@ mouse_filter = 2
 layout_mode = 1
 offset_left = 16.0
 offset_top = 12.0
-offset_right = 316.0
+offset_right = 380.0
 offset_bottom = 66.0
 
 [node name="HBox" type="HBoxContainer" parent="TopLeftBar"]
@@ -72,6 +73,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(54, 38)
 layout_mode = 2
 text = "📖"
+
+[node name="QuestsButton" type="Button" parent="TopLeftBar/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(62, 38)
+layout_mode = 2
+text = "📋"
 
 [node name="AudioButton" type="Button" parent="TopLeftBar/HBox"]
 unique_name_in_owner = true
@@ -96,9 +103,9 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -180.0
+offset_left = -240.0
 offset_top = 12.0
-offset_right = 180.0
+offset_right = 80.0
 offset_bottom = 66.0
 grow_horizontal = 2
 
@@ -133,20 +140,68 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -290.0
+offset_left = -542.0
 offset_top = 12.0
-offset_right = -16.0
+offset_right = -132.0
 offset_bottom = 66.0
 grow_horizontal = 0
 
-[node name="SummaryLabel" type="Label" parent="TopRightPill"]
+[node name="HBox" type="HBoxContainer" parent="TopRightPill"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="StaminaIcon" type="TextureRect" parent="TopRightPill/HBox"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+texture = ExtResource("6_stamina")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StaminaLabel" type="Label" parent="TopRightPill/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.54, 1, 0.7, 1)
+theme_override_font_sizes/font_size = 15
+text = "100/100"
+vertical_alignment = 1
+
+[node name="SummaryLabel" type="Label" parent="TopRightPill/HBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.44, 1)
-theme_override_font_sizes/font_size = 16
-text = "★ 0/90  |  Lv.1  |  0"
+theme_override_font_sizes/font_size = 15
+text = "★ 0/90 | Lv.1 | 💰 0"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="HiddenPortalBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -356.0
+offset_top = 74.0
+offset_right = -16.0
+offset_bottom = 124.0
+grow_horizontal = 0
+
+[node name="HBox" type="HBoxContainer" parent="HiddenPortalBar"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HiddenStageButton" type="Button" parent="HiddenPortalBar/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+modulate = Color(0.92, 0.84, 1, 1)
+text = "✨ 随机隐藏关 (-5⚡)"
+
+[node name="RerollHiddenButton" type="Button" parent="HiddenPortalBar/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 34)
+layout_mode = 2
+text = "🎲"
 
 [node name="BottomDock" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -155,18 +210,48 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -320.0
-offset_top = -74.0
-offset_right = 320.0
-offset_bottom = -12.0
+offset_left = -560.0
+offset_top = -76.0
+offset_right = 560.0
+offset_bottom = -10.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="ModuleBar" type="HBoxContainer" parent="BottomDock"]
+[node name="DockHBox" type="HBoxContainer" parent="BottomDock"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="GuardianBar" type="HBoxContainer" parent="BottomDock/DockHBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 alignment = 1
+
+[node name="ModuleBar" type="HBoxContainer" parent="BottomDock/DockHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="ToastLabel" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 74.0
+offset_right = 220.0
+offset_bottom = 104.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0.22, 0.1, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
+text = ""
+horizontal_alignment = 1
 
 [node name="CodexOverlay" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -198,29 +283,41 @@ theme_override_constants/separation = 12
 
 [node name="TabRow" type="HBoxContainer" parent="CodexOverlay/CenterContainer/CodexCard/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="TabTowers" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 38)
+custom_minimum_size = Vector2(90, 38)
 layout_mode = 2
-text = "武器"
+text = "炮台"
 
 [node name="TabEnemies" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 38)
+custom_minimum_size = Vector2(90, 38)
 layout_mode = 2
 text = "外星敌"
 
+[node name="TabGuardians" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 38)
+layout_mode = 2
+text = "角色"
+
+[node name="TabItems" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 38)
+layout_mode = 2
+text = "道具"
+
 [node name="TabModules" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 38)
+custom_minimum_size = Vector2(90, 38)
 layout_mode = 2
 text = "装备"
 
 [node name="TabBases" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 38)
+custom_minimum_size = Vector2(90, 38)
 layout_mode = 2
 text = "底座"
 
@@ -258,6 +355,14 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.48, 1)
 theme_override_font_sizes/font_size = 24
 text = "战术手枪"
+
+[node name="CodexActionButton" type="Button" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(140, 34)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "选择出战"
 
 [node name="CodexDescLabel" type="Label" parent="CodexOverlay/CenterContainer/CodexCard/VBox/BodyBox/InfoVBox"]
 unique_name_in_owner = true
@@ -298,3 +403,58 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 1
+
+[node name="QuestsOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.08, 0.14, 0.65)
+
+[node name="CenterContainer" type="CenterContainer" parent="QuestsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="QuestsCard" type="PanelContainer" parent="QuestsOverlay/CenterContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(720, 470)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="QuestsOverlay/CenterContainer/QuestsCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox"]
+layout_mode = 2
+
+[node name="QuestsTitleLabel" type="Label" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "特殊任务与体力悬赏（每5分钟+1体力）"
+
+[node name="CloseQuestsButton" type="Button" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 38)
+layout_mode = 2
+modulate = Color(1, 0.56, 0.72, 1)
+text = "✕"
+
+[node name="Scroll" type="ScrollContainer" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="QuestsList" type="VBoxContainer" parent="QuestsOverlay/CenterContainer/QuestsCard/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8

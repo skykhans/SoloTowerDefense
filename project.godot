@@ -21,11 +21,13 @@ ConfigService="*res://scripts/autoload/config_service.gd"
 SaveService="*res://scripts/autoload/save_service.gd"
 GameSession="*res://scripts/autoload/game_session.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
+WindowControls="*res://scripts/autoload/window_controls.gd"
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/borderless=true
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
