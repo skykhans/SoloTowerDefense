@@ -55,7 +55,7 @@ func create_default_save() -> Dictionary:
 		"audio_enabled": true,
 		"bgm_enabled": true,
 		"sfx_volume": 0.8,
-		"bgm_volume": 0.45,
+		"bgm_volume": 0.35,
 		"auto_wave_enabled": true,
 		"show_crit_text": true,
 		"vfx_enabled": true,
@@ -94,7 +94,7 @@ func load_save() -> Dictionary:
 		data["audio_enabled"] = bool(data.get("audio_enabled", true))
 		data["bgm_enabled"] = bool(data.get("bgm_enabled", true))
 		data["sfx_volume"] = clampf(float(data.get("sfx_volume", 0.8)), 0.0, 1.0)
-		data["bgm_volume"] = clampf(float(data.get("bgm_volume", 0.45)), 0.0, 1.0)
+		data["bgm_volume"] = clampf(float(data.get("bgm_volume", 0.35)), 0.0, 1.0)
 		data["auto_wave_enabled"] = bool(data.get("auto_wave_enabled", true))
 		data["show_crit_text"] = bool(data.get("show_crit_text", true))
 		data["vfx_enabled"] = bool(data.get("vfx_enabled", true))

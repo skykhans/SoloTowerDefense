@@ -59,12 +59,12 @@ func sync_audio_settings() -> void:
 	if _bgm_player == null:
 		return
 	var bgm_enabled := bool(SaveService.data.get("bgm_enabled", true))
-	var bgm_vol := clampf(float(SaveService.data.get("bgm_volume", 0.45)), 0.0, 1.0)
+	var bgm_vol := clampf(float(SaveService.data.get("bgm_volume", 0.35)), 0.0, 1.0)
 	if not bgm_enabled or bgm_vol <= 0.01 or _bgm_stream == null:
 		if _bgm_player.playing:
 			_bgm_player.stop()
 		return
-	_bgm_player.volume_db = linear_to_db(bgm_vol * 0.42)
+	_bgm_player.volume_db = linear_to_db(bgm_vol * 0.28)
 	if not _bgm_player.playing:
 		_bgm_player.play()
 
